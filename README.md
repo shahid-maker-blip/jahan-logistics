@@ -1,4 +1,4 @@
-\# Jahan Logistics
+﻿# Jahan Logistics
 
 
 
@@ -6,13 +6,13 @@ A modern, responsive logistics website built to showcase freight services and pr
 
 
 
-\*\*Live Website:\*\* https://jahan-logistics.pages.dev  
+**Live Website:** https://jahan-logistics.pages.dev  
 
-\*\*GitHub:\*\* https://github.com/shahid-maker-blip/jahan-logistics
+**GitHub:** https://github.com/shahid-maker-blip/jahan-logistics
 
 
 
-\## Overview
+## Overview
 
 
 
@@ -24,113 +24,113 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 
 
-\## Features
+## Features
 
 
 
-\- Responsive homepage and navigation
+- Responsive homepage and navigation
 
-\- Company information and contact section
+- Company information and contact section
 
-\- Road freight, air freight, ocean freight and warehousing
+- Road freight, air freight, ocean freight and warehousing
 
-\- Customer registration and login interfaces
+- Customer registration and login interfaces
 
-\- Shipment tracking interface
+- Shipment tracking interface
 
-\- Request a quote form
+- Request a quote form
 
-\- Customer-oriented website design
+- Customer-oriented website design
 
 
 
-\*\*Development status:\*\* Backend deployment and some API-dependent features, including live shipment tracking, are still in progress.
+**Development status:** Backend deployment and some API-dependent features, including live shipment tracking, are still in progress.
 
 
 
-\## Screenshots
+## Screenshots
 
 
 
-\### 1. Homepage
+### 1. Homepage
 
-!\[Jahan Logistics Homepage](screenshots/home.webp)
+![Jahan Logistics Homepage](screenshots/home.webp)
 
 
 
-\### 2. Customer Registration
+### 2. Customer Registration
 
-!\[Customer Registration](screenshots/registration.webp)
+![Customer Registration](screenshots/registration.webp)
 
 
 
-\### 3. Freight Services
+### 3. Freight Services
 
-!\[Freight Services](screenshots/services.webp)
+![Freight Services](screenshots/services.webp)
 
 
 
-\### 4. Contact Section
+### 4. Contact Section
 
-!\[Contact Section](screenshots/contact.webp)
+![Contact Section](screenshots/contact.webp)
 
 
 
-\### 5. Request a Quote
+### 5. Request a Quote
 
-!\[Request a Quote](screenshots/quote.webp)
+![Request a Quote](screenshots/quote.webp)
 
 
 
-\### 6. Shipment Tracking
+### 6. Shipment Tracking
 
-!\[Shipment Tracking](screenshots/tracking.webp)
+![Shipment Tracking](screenshots/tracking.webp)
 
 
 
-\## Technology Stack
+## Technology Stack
 
 
 
-\*\*Frontend\*\*
+**Frontend**
 
-\- React
+- React
 
-\- TypeScript
+- TypeScript
 
-\- Vite
+- Vite
 
-\- CSS
+- CSS
 
-\- Lucide React
+- Lucide React
 
 
 
-\*\*Backend\*\*
+**Backend**
 
-\- Python
+- Python
 
-\- FastAPI
+- FastAPI
 
-\- SQLAlchemy
+- SQLAlchemy
 
-\- SQLite
+- SQLite
 
 
 
-\*\*Development \& Deployment\*\*
+**Development \& Deployment**
 
-\- Node.js
+- Node.js
 
-\- npm
+- npm
 
-\- Git and GitHub
+- Git and GitHub
 
-\- Cloudflare Pages
+- Cloudflare Pages
 
 
 
-\## Project Structure
+## Project Structure
 
 
 
@@ -138,31 +138,31 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 jahan-logistics/
 
-├── backend/
+â”œâ”€â”€ backend/
 
-│   ├── app/
+â”‚   â”œâ”€â”€ app/
 
-│   └── requirements.txt
+â”‚   â””â”€â”€ requirements.txt
 
-├── frontend/
+â”œâ”€â”€ frontend/
 
-│   ├── public/
+â”‚   â”œâ”€â”€ public/
 
-│   ├── src/
+â”‚   â”œâ”€â”€ src/
 
-│   └── package.json
+â”‚   â””â”€â”€ package.json
 
-├── screenshots/
+â”œâ”€â”€ screenshots/
 
-├── .gitignore
+â”œâ”€â”€ .gitignore
 
-└── README.md
+â””â”€â”€ README.md
 
 ```
 
 
 
-\## Deployment
+## Deployment
 
 
 
@@ -170,7 +170,7 @@ The frontend is deployed using Cloudflare Pages and connected to GitHub for vers
 
 
 
-\*\*Live URL:\*\* https://jahan-logistics.pages.dev
+**Live URL:** https://jahan-logistics.pages.dev
 
 
 
@@ -178,17 +178,18 @@ The FastAPI backend is planned for separate deployment.
 
 
 
-\## Developer
+## Developer
 
 
 
-\*\*Shahid Raza\*\*
+**Shahid Raza**
 
 
 
-GitHub: \[shahid-maker-blip](https://github.com/shahid-maker-blip)
+GitHub: [shahid-maker-blip](https://github.com/shahid-maker-blip)
 
 
 
 This project demonstrates practical experience in frontend development, backend API development, database integration, responsive web design and deployment.
+
 
