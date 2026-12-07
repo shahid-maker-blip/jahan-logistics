@@ -1,0 +1,89 @@
+JAHAN LOGISTICS - ADMIN / CUSTOMER ROLE SETUP
+============================================
+
+WHAT CHANGED
+------------
+- Public signup always creates a customer account.
+- Login returns the account role and includes it in the signed JWT.
+- Existing PostgreSQL databases are migrated at API startup to add customers.role.
+- Customers are sent to /dashboard after login.
+- Administrators are sent to /admin after login.
+- Admin API endpoints verify the logged-in account's role from the database.
+- Admin dashboard can view customer accounts, enable/disable non-admin accounts,
+  see shipment totals, and create shipments for customers.
+- Admin shipment events can be recorded through protected admin API endpoints.
+
+IMPORTANT: Existing accounts receive the role "customer" during migration.
+No account is automatically granted administrator access.
+
+SETUP
+-----
+1. Keep your existing backend/.env file and database credentials private.
+2. Start the backend from the backend folder using your activated virtual environment:
+
+   uvicorn app.main:app --reload
+
+   On startup, the application adds the role column if it is missing. Existing
+   customer records are preserved and default to role=customer.
+
+3. Register the account that you want to use as the administrator, if it does
+   not already exist. Public signup creates a customer account by design.
+4. Stop Uvicorn with Ctrl+C.
+5. From the backend folder, with the virtual environment active, run:
+
+   python -m app.create_admin
+
+6. Enter the existing account email and type PROMOTE when prompted.
+7. Restart the API:
+
+   uvicorn app.main:app --reload
+
+8. Sign out in the browser, then sign in with that administrator account.
+   The login response now contains role=admin and the frontend opens /admin.
+
+CUSTOMER LOGIN
+--------------
+New customers register through /signup. They are always assigned role=customer.
+After login they are sent to /dashboard and can only retrieve their own shipments
+through the customer dashboard APIs.
+
+ADMIN LOGIN
+-----------
+Administrators use the same /login page. The backend checks the stored account
+role and returns it with the token. The frontend routes admins to /admin.
+Changing localStorage or manually opening /admin does not grant admin access:
+all /admin API endpoints independently validate the authenticated account's
+role in PostgreSQL.
+
+ADMIN FEATURES INCLUDED
+-----------------------
+- Dashboard counts for customers and shipments.
+- Customer account listing.
+- Enable/disable customer accounts (admin accounts cannot be disabled here).
+- Create and assign a shipment to a customer.
+- Add shipment status events through the protected admin API.
+
+API ROUTES
+----------
+GET    /admin/dashboard
+GET    /admin/customers
+PATCH  /admin/customers/{customer_id}/status
+POST   /admin/shipments/{customer_id}
+POST   /admin/shipments/{tracking_number}/events
+
+NOTES / LIMITATIONS
+-------------------
+- The shipment data is stored in the project's PostgreSQL database.
+- This update does not create a real carrier integration. Carrier tracking still
+  requires credentials and API documentation from the carrier.
+- Email verification and password recovery retain the existing email-service
+  configuration requirements.
+- This package has been statically checked for Python syntax. Run the frontend
+  build on your Windows machine with `npm.cmd ci` then `npm.cmd run build`.
+
+SECURITY
+--------
+- Do not add an admin role selector to public signup.
+- Do not put STAFF_API_KEY, JWT_SECRET_KEY, database passwords, or carrier secrets
+  into frontend files or commit your real .env file.
+- Admin role assignment is performed from the backend terminal only.

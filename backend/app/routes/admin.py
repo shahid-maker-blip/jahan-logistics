@@ -1,0 +1,118 @@
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from jose import JWTError, jwt
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, func
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Customer
+from app.extended_models import Shipment, ShipmentEvent
+from app.security import SECRET_KEY, ALGORITHM
+
+router = APIRouter(prefix="/admin", tags=["Administration"])
+
+
+def require_admin(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Customer:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token required")
+    try:
+        payload = jwt.decode(authorization[7:], SECRET_KEY, algorithms=[ALGORITHM])
+        customer_id = int(payload.get("sub"))
+    except (JWTError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    account = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not account or not account.is_active:
+        raise HTTPException(status_code=401, detail="Account unavailable")
+    if account.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    return account
+
+
+class AccountStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class AdminShipmentCreate(BaseModel):
+    tracking_number: str = Field(min_length=4, max_length=80)
+    carrier: str = Field(default="Jahan Logistics", max_length=80)
+    service: Optional[str] = None
+    origin: str = Field(min_length=2, max_length=180)
+    destination: str = Field(min_length=2, max_length=180)
+    estimated_delivery: Optional[datetime] = None
+
+
+class ShipmentEventCreate(BaseModel):
+    status: str = Field(min_length=2, max_length=80)
+    location: Optional[str] = None
+    description: Optional[str] = None
+
+
+@router.get("/dashboard")
+def admin_dashboard(_: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    return {
+        "total_customers": db.query(func.count(Customer.id)).scalar() or 0,
+        "active_customers": db.query(func.count(Customer.id)).filter(Customer.is_active.is_(True)).scalar() or 0,
+        "total_shipments": db.query(func.count(Shipment.id)).scalar() or 0,
+        "in_transit": db.query(func.count(Shipment.id)).filter(Shipment.status.in_(["In Transit", "in transit", "Out for delivery", "Picked up"])).scalar() or 0,
+        "delivered": db.query(func.count(Shipment.id)).filter(func.lower(Shipment.status) == "delivered").scalar() or 0,
+    }
+
+
+@router.get("/customers")
+def list_customers(_: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    customers = db.query(Customer).order_by(desc(Customer.created_at)).all()
+    return [{"id": c.id, "full_name": c.full_name, "email": c.email, "phone": c.phone,
+             "company": c.company, "role": c.role, "is_active": c.is_active,
+             "email_verified": c.email_verified, "created_at": c.created_at.isoformat() if c.created_at else None}
+            for c in customers]
+
+
+@router.patch("/customers/{customer_id}/status")
+def update_customer_status(customer_id: int, data: AccountStatusUpdate,
+                           _: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    if customer.role == "admin":
+        raise HTTPException(status_code=400, detail="Admin accounts cannot be disabled here")
+    customer.is_active = data.is_active
+    db.commit()
+    return {"message": "Customer account updated", "id": customer.id, "is_active": customer.is_active}
+
+
+@router.post("/shipments/{customer_id}", status_code=status.HTTP_201_CREATED)
+def create_shipment(customer_id: int, data: AdminShipmentCreate,
+                    admin: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    if db.query(Shipment).filter(Shipment.tracking_number == data.tracking_number).first():
+        raise HTTPException(status_code=409, detail="Tracking number already exists")
+    shipment = Shipment(customer_id=customer_id, tracking_number=data.tracking_number,
+                        carrier=data.carrier, service=data.service, origin=data.origin,
+                        destination=data.destination, status="Shipment created",
+                        estimated_delivery=data.estimated_delivery)
+    db.add(shipment)
+    db.flush()
+    db.add(ShipmentEvent(shipment_id=shipment.id, status="Shipment created", location=data.origin,
+                         description=f"Shipment created by {admin.email}", source="admin"))
+    db.commit()
+    db.refresh(shipment)
+    return {"id": shipment.id, "tracking_number": shipment.tracking_number,
+            "customer_id": shipment.customer_id, "status": shipment.status}
+
+
+@router.post("/shipments/{tracking_number}/events")
+def add_shipment_event(tracking_number: str, data: ShipmentEventCreate,
+                       _: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    shipment = db.query(Shipment).filter(Shipment.tracking_number == tracking_number).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    shipment.status = data.status
+    db.add(ShipmentEvent(shipment_id=shipment.id, status=data.status, location=data.location,
+                         description=data.description, source="admin"))
+    db.commit()
+    return {"message": "Shipment event added", "tracking_number": tracking_number, "status": shipment.status}
