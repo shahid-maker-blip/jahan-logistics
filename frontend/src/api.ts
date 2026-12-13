@@ -1,7 +1,7 @@
 // Single place for the backend address.
 // Production: set VITE_API_URL in Cloudflare Pages (Settings > Environment variables),
-// otherwise the Render service URL below is used.
-const PRODUCTION_API = "https://jahan-logistics-api.onrender.com";
+// otherwise the Vercel backend URL below is used.
+const PRODUCTION_API = "https://jahan-logistics-api.vercel.app";
 const LOCAL_API = "http://127.0.0.1:8000";
 
 export const API_URL = (

@@ -11,7 +11,7 @@ load_dotenv()
 def _database_url():
     """Pick the database connection.
 
-    1. DATABASE_URL (Neon, Render, Supabase... e.g. postgresql://user:pass@host/db)
+    1. DATABASE_URL (Neon, Supabase... e.g. postgresql://user:pass@host/db)
     2. DB_HOST / DB_NAME / DB_USER / DB_PASSWORD (local PostgreSQL)
     3. A local SQLite file, so the API always starts in development.
     """

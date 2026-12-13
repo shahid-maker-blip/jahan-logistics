@@ -1,6 +1,6 @@
 """Outgoing email.
 
-Free hosts such as Render block SMTP ports (25/465/587), so the preferred
+Many free hosts block SMTP ports (25/465/587), so the preferred
 transport is Brevo's HTTPS API (free: 300 emails/day). Set BREVO_API_KEY and
 EMAIL_FROM (a sender address you verified in Brevo).
 

@@ -44,7 +44,7 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 
 
-**Status:** Full-stack: customer accounts (sign up, login, email verification, password reset), live shipment tracking, customer and admin dashboards, and quote/contact forms delivered by email. See [DEPLOY.md](DEPLOY.md) for free hosting (Cloudflare Pages + Render + Neon + Brevo).
+**Status:** Full-stack: customer accounts (sign up, login, email verification, password reset), live shipment tracking, customer and admin dashboards, and quote/contact forms delivered by email. See [DEPLOY.md](DEPLOY.md) for free hosting (Cloudflare Pages + Vercel + Neon + Brevo).
 
 
 
@@ -174,7 +174,7 @@ The frontend is deployed using Cloudflare Pages and connected to GitHub for vers
 
 
 
-The FastAPI backend deploys to Render using `render.yaml`. See [DEPLOY.md](DEPLOY.md).
+The FastAPI backend deploys to Vercel (free Hobby plan) from the `backend` folder. See [DEPLOY.md](DEPLOY.md).
 
 
 

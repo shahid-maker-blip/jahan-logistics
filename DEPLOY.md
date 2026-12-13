@@ -3,47 +3,50 @@
 | Part | Host | Cost |
 |---|---|---|
 | Website (React) | Cloudflare Pages: https://jahan-logistics.pages.dev | Free |
-| API (FastAPI) | Render web service `jahan-logistics-api` | Free |
+| API (FastAPI) | Vercel project `jahan-logistics-api` | Free (Hobby) |
 | Database | Neon PostgreSQL | Free |
 | Email | Brevo (HTTPS API, 300 emails/day) | Free |
 
-Render's free plan blocks SMTP, so email is sent through Brevo's HTTPS API.
-Its free database is deleted after 30 days, so the data lives in Neon instead.
+## 1. Database: Neon
+1. Go to https://console.neon.tech, sign in with GitHub, and create a project named `jahan-logistics`.
+2. Copy the **connection string** (`postgresql://...neon.tech/neondb?sslmode=require`).
 
-## 1. Database: Neon (3 min)
-1. Sign up at https://neon.tech with GitHub and create a project named `jahan-logistics`.
-2. Copy the **connection string**, e.g. `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require`.
+## 2. Email: Brevo
+1. Go to https://app.brevo.com and sign up.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: `shahidraaza30@gmail.com`, then confirm it from Gmail.
+3. **SMTP & API → API Keys → Generate a new API key**, and copy it (`xkeysib-...`).
 
-## 2. Email: Brevo (5 min)
-1. Sign up at https://www.brevo.com.
-2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: `shahidraaza30@gmail.com`, then click the confirmation link that arrives in Gmail.
-3. **SMTP & API → API Keys → Generate a new API key**, and copy it (it starts with `xkeysib-`).
+## 3. API: Vercel
+1. Go to https://vercel.com/new, sign in with GitHub, and import `shahid-maker-blip/jahan-logistics`.
+2. **Project Name:** `jahan-logistics-api` · **Root Directory:** `backend` (Vercel detects FastAPI in `app/main.py`).
+3. **Environment Variables:**
 
-## 3. API: Render (5 min)
-1. Sign up at https://render.com with GitHub.
-2. **New → Blueprint**, pick `shahid-maker-blip/jahan-logistics`. Render reads `render.yaml`.
-3. When asked, paste `DATABASE_URL` (Neon) and `BREVO_API_KEY` (Brevo), then click **Apply**.
-4. When it is live, open `https://jahan-logistics-api.onrender.com/health`. It should show
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | Neon connection string |
+| `BREVO_API_KEY` | Brevo key |
+| `EMAIL_FROM` | `Jahan Logistics <shahidraaza30@gmail.com>` |
+| `QUOTE_NOTIFY_EMAIL` | `shahidraaza30@gmail.com` |
+| `ADMIN_EMAILS` | `shahidraaza30@gmail.com` |
+| `FRONTEND_URL` | `https://jahan-logistics.pages.dev` |
+| `JWT_SECRET_KEY` | any long random text (40+ characters) |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` |
+
+4. Click **Deploy**, then open `https://jahan-logistics-api.vercel.app/health`. It should show
    `"database":"connected","email":"configured"`.
 
-If Render gives the service a different URL, open Cloudflare Pages → jahan-logistics →
-Settings → Environment variables, add `VITE_API_URL` = that URL, and redeploy.
+If Vercel gives a different URL, add `VITE_API_URL` = that URL in Cloudflare Pages → Settings →
+Environment variables, then redeploy the site.
 
 ## 4. Admin account
-Sign up on the website with **shahidraaza30@gmail.com**, then log in. Because that address is in
-`ADMIN_EMAILS`, it becomes an administrator and opens `/admin`.
+Sign up on the website with **shahidraaza30@gmail.com**, then log in. That account becomes admin and opens `/admin`.
 
 ## How it works
-- **Tracking:** in /admin, use *Create shipment* (pick the customer and enter a tracking number like `JL-100245`).
-  Use the *Update* row to add statuses such as In Transit or Delivered. Anyone can track the number on the homepage,
-  and the customer also sees it in /dashboard.
-- **Quotes / contact form:** saved in the database, emailed to `QUOTE_NOTIFY_EMAIL`
-  (shahidraaza30@gmail.com) with Reply-To set to the customer, and the customer gets a confirmation email.
-  They are also listed under *Enquiries* in /admin. If the API is unreachable, the form opens the visitor's
-  mail app addressed to Aliraza@jahanlogistics.com.pk.
-- **Accounts:** sign up sends a verification email. Forgot-password emails a reset link.
-- **Free-tier note:** Render sleeps after 15 minutes idle, so the first request can take about 50 seconds.
-  The site pings the API on page load to wake it early.
+- **Tracking:** in /admin, use *Create shipment*, then use *Update* to add statuses. Anyone can track the
+  number on the homepage, and customers also see it in /dashboard.
+- **Quotes / contact form:** saved in the database, emailed to shahidraaza30@gmail.com (Reply-To is the
+  customer), and the customer gets a confirmation. They are listed under *Enquiries* in /admin.
+- **Accounts:** sign-up sends a verification email. Forgot-password emails a reset link.
 
 ## Run locally
 ```bash
