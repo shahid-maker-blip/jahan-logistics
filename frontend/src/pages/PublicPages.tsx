@@ -271,7 +271,7 @@ export function ContactPage() {
   const [message, setMessage] = useState("");
 
   const [sending, setSending] = useState(false);
-  const [status, setStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [status, setStatus] = useState<{ kind: "success" | "error"; text: string; mailto?: string } | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -290,8 +290,13 @@ export function ContactPage() {
       if (code === 0 || code === 503) {
         const subject = encodeURIComponent(`Website enquiry from ${name}`);
         const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
-        setStatus({ kind: "error", text: "We couldn't send it online, so your email app is opening with your message." });
-        window.location.href = `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${subject}&body=${body}`;
+        setStatus({
+          kind: "error",
+          text: code === 0
+            ? "We couldn't confirm your message reached us. Please try again, or email it to us directly."
+            : (error instanceof Error ? error.message : "Could not send your message."),
+          mailto: `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${subject}&body=${body}`,
+        });
       } else {
         setStatus({ kind: "error", text: error instanceof Error ? error.message : "Could not send your message." });
       }
@@ -329,7 +334,7 @@ export function ContactPage() {
             <textarea id="contact-message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us about your shipment or enquiry" rows={5} required />
             <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" />
             <button type="submit" className="primary-button" disabled={sending}>{sending ? "Sending..." : "Send enquiry"} <ArrowRight size={18} /></button>
-            {status ? <p className={`form-status ${status.kind}`} role="status">{status.text}</p> : <small>Our team will reply to your email address.</small>}
+            {status ? <p className={`form-status ${status.kind}`} role="status">{status.text}{status.mailto && <> <a href={status.mailto} className="form-status-link">Email us instead</a></>}</p> : <small>Our team will reply to your email address.</small>}
           </form>
         </section>
       </main>

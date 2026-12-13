@@ -53,20 +53,29 @@ def _html_table(title: str, rows: list[tuple[str, str]]) -> str:
 def _deliver(db: Session, enquiry: Enquiry, title: str, rows: list[tuple[str, str]],
              confirmation: str):
     text = title + "\n\n" + "\n".join(f"{k}: {v or '-'}" for k, v in rows)
-    enquiry.email_sent = send_email(
+    sent = send_email(
         notify_address(),
         f"{title} - {enquiry.name}",
         text,
         html=_html_table(title, rows),
         reply_to=enquiry.email,
     )
-    db.commit()
+    try:
+        enquiry.email_sent = sent
+        db.commit()
+    except Exception as error:  # e.g. the database connection dropped while emailing
+        db.rollback()
+        print(f"[DB WARNING] could not save email_sent flag: {error}")
+    enquiry.email_sent = sent
     # Courtesy confirmation to the customer (failure is not an error).
-    send_email(
-        enquiry.email,
-        "We received your enquiry - Jahan Logistics",
-        f"Hello {enquiry.name},\n\n{confirmation}\n\nJahan Logistics\nAliraza@jahanlogistics.com.pk",
-    )
+    try:
+        send_email(
+            enquiry.email,
+            "We received your enquiry - Jahan Logistics",
+            f"Hello {enquiry.name},\n\n{confirmation}\n\nJahan Logistics\nAliraza@jahanlogistics.com.pk",
+        )
+    except Exception as error:
+        print(f"[EMAIL ERROR] confirmation: {error}")
 
 
 @router.post("/quote", status_code=status.HTTP_201_CREATED)

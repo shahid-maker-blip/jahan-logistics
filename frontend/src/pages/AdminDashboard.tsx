@@ -99,6 +99,15 @@ export default function AdminDashboard() {
     finally { setBusyId(null); }
   };
 
+  const [emailTest, setEmailTest] = useState<string>("");
+  const testEmail = async () => {
+    setEmailTest("Sending test email…");
+    try {
+      const r = await request("/admin/test-email", { method: "POST" });
+      setEmailTest(r.sent ? `✓ Test email sent to ${r.to}. Check that inbox (and Spam).` : `✗ Email failed (from ${r.from} to ${r.to}): ${r.error}`);
+    } catch (e) { setEmailTest(e instanceof Error ? e.message : "Test failed"); }
+  };
+
   if (loading && !stats) return <main className="portal-page"><p>Loading administration dashboard…</p></main>;
 
   return <main className="portal-page">
@@ -110,10 +119,12 @@ export default function AdminDashboard() {
     <nav className="admin-tabs">
       {(["shipments","customers","enquiries"] as Tab[]).map(t => <button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t==="shipments"?`Shipments (${shipments.length})`:t==="customers"?`Customers (${customers.length})`:`Enquiries (${enquiries.length})`}</button>)}
       <span style={{flex:1}}/>
+      <button onClick={() => void testEmail()}>✉️ Test email</button>
       <button onClick={() => void load()}><RefreshCw size={14} style={{verticalAlign:"middle"}}/> Refresh</button>
       <button className="active" onClick={() => setShowCreate(v => !v)}><Plus size={14} style={{verticalAlign:"middle"}}/> Create shipment</button>
     </nav>
 
+    {emailTest && <div className={`form-status ${emailTest.startsWith("✓") ? "success" : "error"} portal-welcome`} style={{wordBreak:"break-word"}}>{emailTest}</div>}
     <section className="portal-list" style={{marginTop:20}}>
       {showCreate && <form onSubmit={createShipment} className="shipment-card" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginBottom:20}}>
         <label>Customer name *<input required={!form.customer_id} placeholder="Type the customer's name" value={form.customer_name} onChange={e=>setForm({...form,customer_name:e.target.value})}/></label>

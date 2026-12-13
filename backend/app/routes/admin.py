@@ -179,3 +179,15 @@ def delete_shipment(tracking_number: str, _: Customer = Depends(require_admin),
     db.delete(shipment)
     db.commit()
     return {"message": f"Shipment {shipment.tracking_number} deleted", "tracking_number": shipment.tracking_number}
+
+
+@router.post("/test-email")
+def test_email(admin: Customer = Depends(require_admin)):
+    """Send a test email to the quote inbox and report Brevo's exact answer."""
+    import os
+    from app.email_service import LAST_ERROR, _sender, send_email
+    to = os.getenv("QUOTE_NOTIFY_EMAIL", "shahidraaza30@gmail.com")
+    ok = send_email(to, "Jahan Logistics - test email",
+                    "This is a test email from your Jahan Logistics website. Email delivery is working.")
+    return {"sent": ok, "to": to, "from": _sender()[1], "error": LAST_ERROR["message"] or None,
+            "brevo_key_prefix": (os.getenv("BREVO_API_KEY", "")[:8] + "…") if os.getenv("BREVO_API_KEY") else None}

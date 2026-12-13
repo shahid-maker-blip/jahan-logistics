@@ -87,7 +87,7 @@ function App() {
   const [trackingMessage, setTrackingMessage] = useState("");
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackingResult, setTrackingResult] = useState<TrackingResult | null>(null);
-  const [quoteStatus, setQuoteStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [quoteStatus, setQuoteStatus] = useState<{ kind: "success" | "error"; text: string; mailto?: string } | null>(null);
   const [quoteSending, setQuoteSending] = useState(false);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -246,8 +246,13 @@ function App() {
             `Freight type: ${payload.freight_type}`, `Shipment details: ${payload.details || "Not provided"}`,
           ].join("\n")
         );
-        setQuoteStatus({ kind: "error", text: "We couldn't send it online, so your email app is opening with the details ready." });
-        window.location.href = `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${encodeURIComponent("Jahan Logistics - Quote Request")}&body=${body}`;
+        setQuoteStatus({
+          kind: "error",
+          text: status === 0
+            ? "We couldn't confirm your request reached us. Please try again, or email it to us directly."
+            : (error instanceof Error ? error.message : "Could not send your request."),
+          mailto: `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${encodeURIComponent("Jahan Logistics - Quote Request")}&body=${body}`,
+        });
       } else {
         setQuoteStatus({ kind: "error", text: error instanceof Error ? error.message : "Could not send your request." });
       }
@@ -618,7 +623,7 @@ function App() {
               {quoteSending ? "Sending..." : "Send Quote Request"} <ArrowRight size={18} />
             </button>
             {quoteStatus ? (
-              <p className={`form-status ${quoteStatus.kind}`} role="status">{quoteStatus.text}</p>
+              <p className={`form-status ${quoteStatus.kind}`} role="status">{quoteStatus.text}{quoteStatus.mailto && <> <a href={quoteStatus.mailto} className="form-status-link">Email us instead</a></>}</p>
             ) : (
               <small className="quote-form-note">
                 Our team will reply to your email, usually within one business day.

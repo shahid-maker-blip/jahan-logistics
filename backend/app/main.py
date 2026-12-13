@@ -1,7 +1,10 @@
 import os
 
-from fastapi import FastAPI
+import traceback
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
 
 from app import extended_models, models  # noqa: F401  (register tables)
@@ -47,6 +50,17 @@ default_origins = [
     "http://127.0.0.1:5174",
 ]
 extra_origins = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+
+@app.middleware("http")
+async def catch_errors(request: Request, call_next):
+    """Turn crashes into JSON errors. Registered before CORS so the response still
+    carries CORS headers and the website can read the message."""
+    try:
+        return await call_next(request)
+    except Exception:
+        print("[SERVER ERROR]", traceback.format_exc())
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on our side. Please try again."})
+
 
 app.add_middleware(
     CORSMiddleware,

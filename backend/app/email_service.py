@@ -23,6 +23,9 @@ load_dotenv()
 
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
+# Last delivery error, shown to admins by the email test.
+LAST_ERROR = {"message": ""}
+
 
 def _sender():
     raw = os.getenv("EMAIL_FROM") or os.getenv("SMTP_FROM") or os.getenv("SMTP_USER") or ""
@@ -62,7 +65,9 @@ def _send_brevo(to_email, subject, body, html, reply_to):
         with urllib.request.urlopen(request, timeout=20) as response:
             return 200 <= response.status < 300
     except urllib.error.HTTPError as error:
-        print(f"[EMAIL ERROR] Brevo {error.code}: {error.read().decode(errors='ignore')}")
+        detail = error.read().decode(errors="ignore")
+        LAST_ERROR["message"] = f"Brevo {error.code}: {detail}"
+        print(f"[EMAIL ERROR] {LAST_ERROR['message']}")
         return False
 
 
@@ -98,7 +103,9 @@ def _send_smtp(to_email, subject, body, html, reply_to):
 
 def send_email(to_email: str, subject: str, body: str, html: str | None = None,
                reply_to: str | None = None) -> bool:
+    LAST_ERROR["message"] = ""
     if not email_configured():
+        LAST_ERROR["message"] = "Email is not configured (BREVO_API_KEY / EMAIL_FROM missing)."
         print("[EMAIL ERROR] Email is not configured (set BREVO_API_KEY + EMAIL_FROM, or SMTP_*).")
         return False
     try:
@@ -110,7 +117,8 @@ def send_email(to_email: str, subject: str, body: str, html: str | None = None,
             print(f"[EMAIL SENT] '{subject}' -> {to_email}")
         return sent
     except Exception as error:  # network, auth, timeout...
-        print(f"[EMAIL ERROR] {type(error).__name__}: {error}")
+        LAST_ERROR["message"] = f"{type(error).__name__}: {error}"
+        print(f"[EMAIL ERROR] {LAST_ERROR['message']}")
         return False
 
 
