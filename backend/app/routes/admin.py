@@ -166,3 +166,16 @@ def list_enquiries(_: Customer = Depends(require_admin), db: Session = Depends(g
              "message": e.message, "email_sent": e.email_sent,
              "created_at": e.created_at.isoformat() if e.created_at else None}
             for e in rows]
+
+
+@router.delete("/shipments/{tracking_number}")
+def delete_shipment(tracking_number: str, _: Customer = Depends(require_admin),
+                    db: Session = Depends(get_db)):
+    number = tracking_number.strip().upper()
+    shipment = db.query(Shipment).filter(func.upper(Shipment.tracking_number) == number).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    db.query(ShipmentEvent).filter(ShipmentEvent.shipment_id == shipment.id).delete(synchronize_session=False)
+    db.delete(shipment)
+    db.commit()
+    return {"message": f"Shipment {shipment.tracking_number} deleted", "tracking_number": shipment.tracking_number}

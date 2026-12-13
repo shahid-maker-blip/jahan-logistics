@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import "../index.css";
 import { API_URL as API } from "../api";
 
@@ -87,6 +87,18 @@ export default function AdminDashboard() {
     finally { setBusyId(null); }
   };
 
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const deleteShipment = async (s: ShipmentRow) => {
+    setNotice(""); setError(""); setBusyId(s.id);
+    try {
+      await request(`/admin/shipments/${encodeURIComponent(s.tracking_number)}`, { method: "DELETE" });
+      setNotice(`Shipment ${s.tracking_number} deleted.`);
+      setConfirmDelete(null);
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not delete shipment"); }
+    finally { setBusyId(null); }
+  };
+
   if (loading && !stats) return <main className="portal-page"><p>Loading administration dashboard…</p></main>;
 
   return <main className="portal-page">
@@ -118,11 +130,14 @@ export default function AdminDashboard() {
         <p style={{gridColumn:"1/-1",color:"#667085",margin:0,fontSize:13}}>The customer doesn't need an account. Anyone with the tracking number can track it on the homepage. If an email is entered, the shipment also appears in that person's dashboard if they ever sign up.</p>
       </form>}
 
-      {tab === "shipments" && <div style={{overflowX:"auto"}}><table className="admin-table"><thead><tr><th>Tracking #</th><th>Customer</th><th>Route</th><th>Status</th><th>Add tracking update</th></tr></thead><tbody>
-        {shipments.length===0 && <tr><td colSpan={5}>No shipments yet. Use “Create shipment”.</td></tr>}
+      {tab === "shipments" && <div style={{overflowX:"auto"}}><table className="admin-table"><thead><tr><th>Tracking #</th><th>Customer</th><th>Route</th><th>Status</th><th>Add tracking update</th><th></th></tr></thead><tbody>
+        {shipments.length===0 && <tr><td colSpan={6}>No shipments yet. Use “Create shipment”.</td></tr>}
         {shipments.map(s => { const u = updateFor(s.tracking_number); const set = (patch: Partial<typeof u>) => setUpdates(prev => ({...prev, [s.tracking_number]: {...u, ...patch}}));
           return <tr key={s.id}><td><strong>{s.tracking_number}</strong><br/><small>{s.carrier}{s.service?` · ${s.service}`:""}</small></td><td>{s.customer_name}<br/><small>{[s.customer_phone, s.customer_email].filter(Boolean).join(" · ") || (s.registered ? "" : "Walk-in customer")}</small></td><td>{s.origin} → {s.destination}</td><td><span className="shipment-status">{s.status}</span></td>
-          <td><form className="admin-inline-form" onSubmit={e=>void addEvent(e,s)}><select value={u.status} onChange={e=>set({status:e.target.value})}>{STATUSES.map(x=><option key={x}>{x}</option>)}</select><input placeholder="Location" value={u.location} onChange={e=>set({location:e.target.value})}/><input placeholder="Note (optional)" value={u.description} onChange={e=>set({description:e.target.value})}/><button className="logout-button" disabled={busyId===s.id} type="submit">{busyId===s.id?"Saving…":"Update"}</button></form></td></tr>; })}
+          <td><form className="admin-inline-form" onSubmit={e=>void addEvent(e,s)}><select value={u.status} onChange={e=>set({status:e.target.value})}>{STATUSES.map(x=><option key={x}>{x}</option>)}</select><input placeholder="Location" value={u.location} onChange={e=>set({location:e.target.value})}/><input placeholder="Note (optional)" value={u.description} onChange={e=>set({description:e.target.value})}/><button className="logout-button" disabled={busyId===s.id} type="submit">{busyId===s.id?"Saving…":"Update"}</button></form></td>
+          <td className="admin-delete-cell">{confirmDelete===s.tracking_number
+            ? <div className="admin-confirm"><span>Delete {s.tracking_number} and its history?</span><button className="danger-button" disabled={busyId===s.id} onClick={()=>void deleteShipment(s)}>{busyId===s.id?"Deleting…":"Yes, delete"}</button><button className="logout-button" onClick={()=>setConfirmDelete(null)}>Cancel</button></div>
+            : <button className="icon-danger" title={`Delete ${s.tracking_number}`} aria-label={`Delete shipment ${s.tracking_number}`} onClick={()=>setConfirmDelete(s.tracking_number)}><Trash2 size={16}/></button>}</td></tr>; })}
       </tbody></table></div>}
 
       {tab === "customers" && <div style={{overflowX:"auto"}}><table className="admin-table"><thead><tr>{["Customer","Email","Phone","Company","Role","Verified","Status","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{customers.map(c=><tr key={c.id}><td>{c.full_name}</td><td>{c.email}</td><td>{c.phone}</td><td>{c.company || "—"}</td><td>{c.role}</td><td>{c.email_verified ? "Yes" : "No"}</td><td>{c.is_active ? "Active" : "Disabled"}</td><td>{c.role !== "admin" && <button className="logout-button" disabled={busyId===c.id} onClick={()=>void toggleCustomer(c)}>{c.is_active?"Disable":"Enable"}</button>}</td></tr>)}</tbody></table></div>}

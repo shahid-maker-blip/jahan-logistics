@@ -3643,3 +3643,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shipment-status { display: inline-block; white-space: nowrap; line-height: 1.2; }
 .admin-table td:nth-child(4) { min-width: 150px; }
 .admin-table td:first-child, .admin-table td:nth-child(2) { min-width: 120px; }
+
+/* Admin: delete shipment */
+.icon-danger { border: 1px solid #f3d0cc; background: #fff; color: #c0392b; width: 36px; height: 36px; border-radius: 10px; display: inline-grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+.icon-danger:hover { background: #c0392b; color: #fff; border-color: #c0392b; }
+.danger-button { background: #c0392b; color: #fff; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.danger-button:disabled { opacity: .6; cursor: wait; }
+.admin-confirm { display: flex; flex-direction: column; gap: 6px; min-width: 170px; font-size: 13px; color: #8a1f14; }
+.admin-confirm button { width: 100%; }
+.admin-delete-cell { text-align: right; }
