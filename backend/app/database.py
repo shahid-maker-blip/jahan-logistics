@@ -15,7 +15,14 @@ def _database_url():
     2. DB_HOST / DB_NAME / DB_USER / DB_PASSWORD (local PostgreSQL)
     3. A local SQLite file, so the API always starts in development.
     """
-    url = os.getenv("DATABASE_URL", "").strip()
+    url = (os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or "").strip()
+    if not url:
+        # Vercel storage connections may add a prefix, e.g. STORAGE_DATABASE_URL.
+        for key, value in sorted(os.environ.items()):
+            if value and (key.endswith("_DATABASE_URL") or key.endswith("_POSTGRES_URL")) \
+                    and "UNPOOLED" not in key and "NON_POOLING" not in key:
+                url = value.strip()
+                break
     if url:
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
