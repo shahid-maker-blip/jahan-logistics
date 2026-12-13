@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Customer
-from app.extended_models import Shipment, ShipmentEvent
+from app.extended_models import Enquiry, Shipment, ShipmentEvent
 from app.security import SECRET_KEY, ALGORITHM
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -116,3 +116,25 @@ def add_shipment_event(tracking_number: str, data: ShipmentEventCreate,
                          description=data.description, source="admin"))
     db.commit()
     return {"message": "Shipment event added", "tracking_number": tracking_number, "status": shipment.status}
+
+
+@router.get("/shipments")
+def list_shipments(_: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    rows = (db.query(Shipment, Customer)
+            .join(Customer, Customer.id == Shipment.customer_id)
+            .order_by(desc(Shipment.updated_at)).all())
+    return [{"id": s.id, "tracking_number": s.tracking_number, "status": s.status,
+             "origin": s.origin, "destination": s.destination, "carrier": s.carrier,
+             "service": s.service, "customer_name": c.full_name, "customer_email": c.email,
+             "updated_at": s.updated_at.isoformat() if s.updated_at else None}
+            for s, c in rows]
+
+
+@router.get("/enquiries")
+def list_enquiries(_: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    rows = db.query(Enquiry).order_by(desc(Enquiry.created_at)).limit(200).all()
+    return [{"id": e.id, "kind": e.kind, "name": e.name, "email": e.email, "phone": e.phone,
+             "freight_type": e.freight_type, "origin": e.origin, "destination": e.destination,
+             "message": e.message, "email_sent": e.email_sent,
+             "created_at": e.created_at.isoformat() if e.created_at else None}
+            for e in rows]

@@ -1,4 +1,4 @@
-﻿# Jahan Logistics
+# Jahan Logistics
 
 
 
@@ -44,7 +44,7 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 
 
-**Development status:** Backend deployment and some API-dependent features, including live shipment tracking, are still in progress.
+**Status:** Full-stack: customer accounts (sign up, login, email verification, password reset), live shipment tracking, customer and admin dashboards, and quote/contact forms delivered by email. See [DEPLOY.md](DEPLOY.md) for free hosting (Cloudflare Pages + Render + Neon + Brevo).
 
 
 
@@ -114,7 +114,7 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 - SQLAlchemy
 
-- SQLite
+- PostgreSQL (Neon) / SQLite for local development
 
 
 
@@ -174,7 +174,7 @@ The frontend is deployed using Cloudflare Pages and connected to GitHub for vers
 
 
 
-The FastAPI backend is planned for separate deployment.
+The FastAPI backend deploys to Render using `render.yaml`. See [DEPLOY.md](DEPLOY.md).
 
 
 

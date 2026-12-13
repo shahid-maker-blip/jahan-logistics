@@ -5,6 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 
+import os
+
 from app.database import get_db
 from app.models import Customer
 from app.schemas import (
@@ -84,6 +86,13 @@ def register_customer(
             detail="An account with this email already exists."
         )
 
+    # Send the email-verification link (never blocks registration).
+    try:
+        from app.routes.portal import send_verification
+        send_verification(db, new_customer)
+    except Exception as error:
+        print(f"[EMAIL ERROR] verification after register: {error}")
+
     return new_customer
 
 
@@ -124,6 +133,12 @@ def login_customer(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is inactive. Please contact support."
         )
+
+    # Accounts listed in ADMIN_EMAILS (comma separated) are promoted to admin.
+    admin_emails = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+    if customer.email in admin_emails and customer.role != "admin":
+        customer.role = "admin"
+        db.commit()
 
     # Generate JWT access token
     access_token = create_access_token(

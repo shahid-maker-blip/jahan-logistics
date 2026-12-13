@@ -24,6 +24,7 @@ import {
 import { Link } from "react-router-dom";
 
 import "./index.css";
+import { API_URL, ApiError, QUOTE_FALLBACK_EMAIL, apiFetch, wakeBackend } from "./api";
 
 // ========================================
 // JAHAN LOGISTICS - SERVICES
@@ -73,7 +74,11 @@ type CustomerProfile = {
   is_active: boolean;
 };
 
-const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+type TrackingEvent = { status: string; location?: string | null; description?: string | null; event_time?: string | null };
+type TrackingResult = {
+  tracking_number: string; carrier: string; service?: string | null; origin: string; destination: string;
+  status: string; estimated_delivery?: string | null; events: TrackingEvent[];
+};
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,6 +86,9 @@ function App() {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [trackingMessage, setTrackingMessage] = useState("");
   const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackingResult, setTrackingResult] = useState<TrackingResult | null>(null);
+  const [quoteStatus, setQuoteStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [quoteSending, setQuoteSending] = useState(false);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [heroSlide, setHeroSlide] = useState(0);
@@ -112,6 +120,10 @@ function App() {
   // ======================================
   // LOAD SIGNED-IN CUSTOMER
   // ======================================
+
+  useEffect(() => {
+    wakeBackend();
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem("jahan_access_token");
@@ -168,28 +180,26 @@ function App() {
   const handleTracking = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const number = trackingNumber.trim();
+    setTrackingResult(null);
     if (!number) {
       setTrackingMessage("Please enter your tracking number.");
       return;
     }
     setTrackingLoading(true);
     setTrackingMessage("");
+    // The free server can take up to a minute to wake up.
+    const slowNotice = window.setTimeout(
+      () => setTrackingMessage("Waking up the tracking server, this can take up to a minute..."),
+      4000
+    );
     try {
-      const response = await fetch(
-        `${API_URL}/tracking/${encodeURIComponent(number)}`
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.detail || "Tracking number not found.");
-      }
-      setTrackingMessage(
-        `${result.status} — ${result.origin} to ${result.destination}. ${result.events?.length || 0} tracking updates available.`
-      );
+      const result = await apiFetch<TrackingResult>(`/tracking/${encodeURIComponent(number)}`);
+      setTrackingResult(result);
+      setTrackingMessage("");
     } catch (error) {
-      setTrackingMessage(
-        error instanceof Error ? error.message : "Unable to retrieve tracking details."
-      );
+      setTrackingMessage(error instanceof Error ? error.message : "Unable to retrieve tracking details.");
     } finally {
+      window.clearTimeout(slowNotice);
       setTrackingLoading(false);
     }
   };
@@ -201,21 +211,49 @@ function App() {
     setMenuOpen(false);
   };
 
-  const handleQuoteRequest = (event: FormEvent<HTMLFormElement>) => {
+  const handleQuoteRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const fields = [
-      `Name: ${formData.get("name")}`,
-      `Email: ${formData.get("email")}`,
-      `Phone: ${formData.get("phone")}`,
-      `Origin: ${formData.get("origin")}`,
-      `Destination: ${formData.get("destination")}`,
-      `Freight type: ${formData.get("freight")}`,
-      `Shipment details: ${formData.get("details") || "Not provided"}`,
-    ];
-    const subject = encodeURIComponent("Jahan Logistics - Quote Request");
-    const body = encodeURIComponent(fields.join("\n"));
-    window.location.href = `mailto:Aliraza@jahanlogistics.com.pk?subject=${subject}&body=${body}`;
+    const formElement = event.currentTarget;
+    const formData = new FormData(formElement);
+    const value = (key: string) => String(formData.get(key) || "").trim();
+    const payload = {
+      name: value("name"),
+      email: value("email"),
+      phone: value("phone"),
+      freight_type: value("freight"),
+      origin: value("origin"),
+      destination: value("destination"),
+      details: value("details") || null,
+      website: value("website"),
+    };
+    setQuoteSending(true);
+    setQuoteStatus(null);
+    try {
+      const result = await apiFetch<{ message: string }>("/enquiries/quote", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setQuoteStatus({ kind: "success", text: result.message });
+      formElement.reset();
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      if (status === 0 || status === 503) {
+        // Backend unreachable or email failed: let the visitor send it from their mail app.
+        const body = encodeURIComponent(
+          [
+            `Name: ${payload.name}`, `Email: ${payload.email}`, `Phone: ${payload.phone}`,
+            `Origin: ${payload.origin}`, `Destination: ${payload.destination}`,
+            `Freight type: ${payload.freight_type}`, `Shipment details: ${payload.details || "Not provided"}`,
+          ].join("\n")
+        );
+        setQuoteStatus({ kind: "error", text: "We couldn't send it online, so your email app is opening with the details ready." });
+        window.location.href = `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${encodeURIComponent("Jahan Logistics - Quote Request")}&body=${body}`;
+      } else {
+        setQuoteStatus({ kind: "error", text: error instanceof Error ? error.message : "Could not send your request." });
+      }
+    } finally {
+      setQuoteSending(false);
+    }
   };
 
   return (
@@ -263,7 +301,7 @@ function App() {
         <div className="nav-actions">
           {customer ? (
             <div className="customer-account">
-              <a href="/dashboard" className="customer-name" title={customer.email}>
+              <a href={localStorage.getItem("jahan_role") === "admin" ? "/admin" : "/dashboard"} className="customer-name" title={customer.email}>
                 <UserRound size={17} />
                 {customer.full_name}
               </a>
@@ -430,6 +468,39 @@ function App() {
               {trackingMessage}
             </p>
           )}
+
+          {trackingResult && (
+            <article className="shipment-card tracking-result" aria-live="polite">
+              <div className="shipment-card-top">
+                <strong>{trackingResult.tracking_number}</strong>
+                <span className="shipment-status">{trackingResult.status}</span>
+              </div>
+              <div className="shipment-route">
+                <div><small>ORIGIN</small><strong>{trackingResult.origin}</strong></div>
+                <Truck />
+                <div><small>DESTINATION</small><strong>{trackingResult.destination}</strong></div>
+              </div>
+              <p className="shipment-meta">
+                {trackingResult.carrier}
+                {trackingResult.service ? ` · ${trackingResult.service}` : ""}
+                {trackingResult.estimated_delivery
+                  ? ` · Estimated delivery ${new Date(trackingResult.estimated_delivery).toLocaleDateString()}`
+                  : ""}
+              </p>
+              <div className="shipment-timeline">
+                {[...trackingResult.events].reverse().map((item, index) => (
+                  <div className="shipment-event" key={index}>
+                    <span className="timeline-dot" />
+                    <div>
+                      <strong>{item.status}</strong>
+                      <p>{item.location || "Location update"}{item.description ? ` — ${item.description}` : ""}</p>
+                      <small>{item.event_time ? new Date(item.event_time).toLocaleString() : ""}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
         </section>
 
         {/* ==================================
@@ -542,12 +613,17 @@ function App() {
                 <textarea name="details" rows={3} placeholder="Cargo type, approximate weight, dimensions or other details" />
               </label>
             </div>
-            <button type="submit" className="primary-button">
-              Send Quote Request <ArrowRight size={18} />
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" />
+            <button type="submit" className="primary-button" disabled={quoteSending}>
+              {quoteSending ? "Sending..." : "Send Quote Request"} <ArrowRight size={18} />
             </button>
-            <small className="quote-form-note">
-              Your email application will open with the enquiry details ready to send.
-            </small>
+            {quoteStatus ? (
+              <p className={`form-status ${quoteStatus.kind}`} role="status">{quoteStatus.text}</p>
+            ) : (
+              <small className="quote-form-note">
+                Our team will reply to your email, usually within one business day.
+              </small>
+            )}
           </form>
         </section>
 

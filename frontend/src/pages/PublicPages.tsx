@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ApiError, QUOTE_FALLBACK_EMAIL, apiFetch } from "../api";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -269,11 +270,34 @@ export function ContactPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const subject = encodeURIComponent(`Website enquiry from ${name}`);
-    const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
-    window.location.href = `mailto:Aliraza@jahanlogistics.com.pk?subject=${subject}&body=${body}`;
+    const website = String(new FormData(event.currentTarget).get("website") || "");
+    setSending(true);
+    setStatus(null);
+    try {
+      const result = await apiFetch<{ message: string }>("/enquiries/contact", {
+        method: "POST",
+        body: JSON.stringify({ name, email, message, website }),
+      });
+      setStatus({ kind: "success", text: result.message });
+      setName(""); setEmail(""); setMessage("");
+    } catch (error) {
+      const code = error instanceof ApiError ? error.status : 0;
+      if (code === 0 || code === 503) {
+        const subject = encodeURIComponent(`Website enquiry from ${name}`);
+        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
+        setStatus({ kind: "error", text: "We couldn't send it online, so your email app is opening with your message." });
+        window.location.href = `mailto:${QUOTE_FALLBACK_EMAIL}?subject=${subject}&body=${body}`;
+      } else {
+        setStatus({ kind: "error", text: error instanceof Error ? error.message : "Could not send your message." });
+      }
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -303,8 +327,9 @@ export function ContactPage() {
             <input id="contact-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
             <label htmlFor="contact-message">How can we help?</label>
             <textarea id="contact-message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us about your shipment or enquiry" rows={5} required />
-            <button type="submit" className="primary-button">Send enquiry <ArrowRight size={18} /></button>
-            <small>Your email app will open with your enquiry ready to send.</small>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" />
+            <button type="submit" className="primary-button" disabled={sending}>{sending ? "Sending..." : "Send enquiry"} <ArrowRight size={18} /></button>
+            {status ? <p className={`form-status ${status.kind}`} role="status">{status.text}</p> : <small>Our team will reply to your email address.</small>}
           </form>
         </section>
       </main>

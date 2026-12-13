@@ -1,0 +1,33 @@
+# Render Blueprint: New > Blueprint > pick this repo. Free plan.
+services:
+  - type: web
+    name: jahan-logistics-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Jahan Logistics <shahidraaza30@gmail.com>
+      - key: QUOTE_NOTIFY_EMAIL
+        value: shahidraaza30@gmail.com
+      - key: ADMIN_EMAILS
+        value: shahidraaza30@gmail.com
+      - key: FRONTEND_URL
+        value: https://jahan-logistics.pages.dev
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "120"
+      - key: STAFF_API_KEY
+        generateValue: true
+      - key: CARRIER_WEBHOOK_SECRET
+        generateValue: true

@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_URL } from "../api";
 import {
   Eye,
   EyeOff,
@@ -42,7 +43,7 @@ export function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"}/auth/login`, {
+      const response = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
@@ -59,7 +60,11 @@ export function LoginPage() {
       setMessage("Login successful. Redirecting...");
       navigate(data.role === "admin" ? "/admin" : "/dashboard");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to connect to the server.");
+      setMessage(
+        error instanceof TypeError
+          ? "Cannot reach the server. Please try again in a moment."
+          : error instanceof Error ? error.message : "Unable to connect to the server."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -230,7 +235,7 @@ const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
   }
 
   try {
-    const response = await fetch(`${import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"}/auth/register`, {
+    const response = await fetch(`${API_URL}/auth/register`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -244,15 +249,16 @@ const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
       }),
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(
-        data.detail || "Registration failed. Please try again."
-      );
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map((d: { msg?: string }) => d.msg).join(". ")
+        : data.detail;
+      throw new Error(detail || "Registration failed. Please try again.");
     }
 
-    setMessage("Your account has been created successfully!");
+    setMessage("Your account has been created! Check your email to verify it, then log in.");
 
     setForm({
       fullName: "",
@@ -265,9 +271,9 @@ const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
 
   } catch (error) {
     setMessage(
-      error instanceof Error
-        ? error.message
-        : "Unable to connect to the server."
+      error instanceof TypeError
+        ? "Cannot reach the server. Please try again in a moment."
+        : error instanceof Error ? error.message : "Unable to connect to the server."
     );
   } finally {
     setIsSubmitting(false);

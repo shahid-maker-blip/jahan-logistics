@@ -35,3 +35,18 @@ class AccountToken(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     used = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class Enquiry(Base):
+    """Quote requests and contact-form messages sent from the website."""
+    __tablename__ = 'enquiries'
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(20), nullable=False, default='quote')  # quote | contact
+    name = Column(String(150), nullable=False)
+    email = Column(String(255), nullable=False)
+    phone = Column(String(40), nullable=True)
+    freight_type = Column(String(60), nullable=True)
+    origin = Column(String(180), nullable=True)
+    destination = Column(String(180), nullable=True)
+    message = Column(Text, nullable=True)
+    email_sent = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

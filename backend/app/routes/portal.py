@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from jose import jwt, JWTError
 
 from app.database import get_db
@@ -168,29 +168,31 @@ def request_verification(
             "message": "If the account exists, a verification email will be sent."
         }
 
-    raw = issue_account_token(db, customer, "verify")
-
-    frontend_url = os.getenv(
-        "FRONTEND_URL",
-        "http://localhost:5174"
-    )
-
-    url = f"{frontend_url}/verify-email?token={raw}"
-
-    sent = send_account_email(
-        customer.email,
-        "Verify your Jahan Logistics account",
-        f"Open this link to verify your email (valid 24 hours): {url}"
-    )
-
-    if not sent:
-        print(f"\nEMAIL VERIFICATION LINK: {url}\n")
+    sent = send_verification(db, customer)
 
     return {
         "message": "Verification email sent."
         if sent else
-        "Email service is not configured. Check backend terminal."
+        "Email service is not configured. Please contact support."
     }
+
+
+def frontend_url():
+    return os.getenv("FRONTEND_URL", "https://jahan-logistics.pages.dev").rstrip("/")
+
+
+def send_verification(db, customer):
+    raw = issue_account_token(db, customer, "verify")
+    url = f"{frontend_url()}/verify-email?token={raw}"
+    sent = send_account_email(
+        customer.email,
+        "Verify your Jahan Logistics account",
+        f"Hello {customer.full_name},\n\nWelcome to Jahan Logistics. Open this link to verify "
+        f"your email (valid 24 hours):\n{url}\n"
+    )
+    if not sent:
+        print(f"\nEMAIL VERIFICATION LINK: {url}\n")
+    return sent
 
 
 @router.post("/account/verify-email")
@@ -230,12 +232,7 @@ def forgot_password(
 
     raw = issue_account_token(db, customer, "reset")
 
-    frontend_url = os.getenv(
-        "FRONTEND_URL",
-        "http://localhost:5174"
-    )
-
-    reset_url = f"{frontend_url}/reset-password?token={raw}"
+    reset_url = f"{frontend_url()}/reset-password?token={raw}"
 
     sent = send_account_email(
         customer.email,
@@ -249,7 +246,7 @@ def forgot_password(
     return {
         "message": "Password reset email sent."
         if sent else
-        "Development reset link generated. Check backend terminal."
+        "Email service is not configured. Please contact support."
     }
 
 
@@ -376,12 +373,16 @@ def public_tracking(
     tracking_number: str,
     db: Session = Depends(get_db)
 ):
-    shipment = db.query(Shipment).filter_by(
-        tracking_number=tracking_number
+    number = tracking_number.strip()
+    shipment = db.query(Shipment).filter(
+        func.upper(Shipment.tracking_number) == number.upper()
     ).first()
 
     if not shipment:
-        raise HTTPException(404, "Tracking number not found")
+        raise HTTPException(
+            404,
+            "No shipment found for this tracking number. Please check the number and try again."
+        )
 
     return shipment_dict(shipment, db)
 

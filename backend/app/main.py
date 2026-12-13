@@ -1,62 +1,74 @@
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from app.database import Base, engine
-from app import models
-from app.routes.auth import router as auth_router
-from app.routes.portal import router as portal_router
-from app.routes.admin import router as admin_router
-from app import extended_models
 from sqlalchemy import inspect, text
+
+from app import extended_models, models  # noqa: F401  (register tables)
+from app.database import Base, engine
+from app.email_service import email_configured
+from app.routes.admin import router as admin_router
+from app.routes.auth import router as auth_router
+from app.routes.enquiries import router as enquiries_router
+from app.routes.portal import router as portal_router
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
+
 # Lightweight forward migration for existing customer databases.
 with engine.begin() as connection:
-    columns = {c['name'] for c in inspect(engine).get_columns('customers')}
-    if 'email_verified' not in columns:
-        connection.execute(text('ALTER TABLE customers ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE'))
-    if 'role' not in columns:
+    columns = {c["name"] for c in inspect(connection).get_columns("customers")}
+    if "email_verified" not in columns:
+        connection.execute(text("ALTER TABLE customers ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE"))
+    if "role" not in columns:
         connection.execute(text("ALTER TABLE customers ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'"))
 
 app = FastAPI(
     title="Jahan Logistics API",
     description="Backend API for Jahan Logistics customer services",
-    version="1.0.0",
+    version="1.1.0",
 )
 
-# Allow communication with the React frontend
+default_origins = [
+    "https://jahan-logistics.pages.dev",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+]
+extra_origins = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-    ],
+    allow_origins=default_origins + extra_origins,
+    # Cloudflare preview deployments, e.g. https://abc123.jahan-logistics.pages.dev
+    allow_origin_regex=r"https://([a-z0-9-]+\.)?jahan-logistics\.pages\.dev",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Register authentication routes
 app.include_router(auth_router)
 app.include_router(portal_router)
 app.include_router(admin_router)
+app.include_router(enquiries_router)
 
 
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to Jahan Logistics API",
-        "status": "running",
-    }
+    return {"message": "Welcome to Jahan Logistics API", "status": "running"}
 
 
 @app.get("/health")
 def health_check():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        database = "connected"
+    except Exception:
+        database = "unavailable"
     return {
-        "status": "healthy",
-        "database": "connected",
+        "status": "healthy" if database == "connected" else "degraded",
+        "database": database,
+        "email": "configured" if email_configured() else "not configured",
     }

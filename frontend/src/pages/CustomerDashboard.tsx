@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, Truck, CheckCircle2, LogOut, ArrowLeft } from 'lucide-react';
 import '../index.css';
-const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+import { API_URL as API } from "../api";
 type Event = {status:string;location?:string;description?:string;event_time?:string;source:string};
 type Shipment = {id:number;tracking_number:string;carrier:string;service?:string;origin:string;destination:string;status:string;estimated_delivery?:string;created_at?:string;events:Event[]};
 type Dashboard = {customer:{full_name:string;email:string;email_verified:boolean};total_shipments:number;in_transit:number;delivered:number;shipments:Shipment[]};

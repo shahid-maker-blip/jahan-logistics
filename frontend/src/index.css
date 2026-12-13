@@ -3618,3 +3618,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-image .hero-image-topline {
   background: rgba(12, 22, 36, 0.72);
 }
+
+/* ===== Live forms & tracking result ===== */
+.hp-field { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
+.form-status { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.form-status.success { background: #e9f8ef; color: #17663a; border: 1px solid #bfe8cf; }
+.form-status.error { background: #fff3dc; color: #855400; border: 1px solid #f6dca8; }
+.tracking-result { max-width: 860px; margin: 22px auto 0; text-align: left; box-shadow: 0 14px 40px rgba(16, 24, 40, .08); animation: trackIn .35s ease; }
+@keyframes trackIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 34px auto 0; max-width: 1180px; }
+.admin-tabs button { border: 1px solid #e3e7ee; background: #fff; padding: 10px 16px; border-radius: 30px; font-weight: 700; cursor: pointer; color: #344054; }
+.admin-tabs button.active { background: #e96519; border-color: #e96519; color: #fff; }
+.admin-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; }
+.admin-table th, .admin-table td { text-align: left; padding: 12px; border-bottom: 1px solid #eef0f3; vertical-align: top; font-size: 14px; }
+.admin-table th { background: #fafbfc; color: #667085; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.admin-inline-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-inline-form input, .admin-inline-form select { padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; font-size: 13px; }
+.tracking-section .tracking-result { background: #fff; color: #172033; opacity: 1; }
+.tracking-section .tracking-result strong { color: #172033; }
+.tracking-section .tracking-result .shipment-status { color: #b65a12; }
+.tracking-section .tracking-result p { color: #606d80; }
