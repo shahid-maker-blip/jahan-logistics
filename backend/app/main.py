@@ -31,6 +31,7 @@ app = FastAPI(
 
 default_origins = [
     "https://jahan-logistics.pages.dev",
+    "https://jahan-logistics-web.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5174",
@@ -42,7 +43,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=default_origins + extra_origins,
     # Cloudflare preview deployments, e.g. https://abc123.jahan-logistics.pages.dev
-    allow_origin_regex=r"https://([a-z0-9-]+\.)?jahan-logistics\.pages\.dev",
+    # Cloudflare previews (*.jahan-logistics.pages.dev) and Vercel frontend
+    # deployments (jahan-logistics-web*.vercel.app).
+    allow_origin_regex=r"https://(([a-z0-9-]+\.)?jahan-logistics\.pages\.dev|jahan-logistics-web[a-z0-9-]*\.vercel\.app)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -3,7 +3,7 @@
 | Part | Host | Cost |
 |---|---|---|
 | Website (React) | Cloudflare Pages: https://jahan-logistics.pages.dev | Free |
-| API (FastAPI) | Vercel project `jahan-logistics-api` | Free (Hobby) |
+| API (FastAPI) | Vercel project `jahan-logistics` | Free (Hobby) |
 | Database | Neon PostgreSQL | Free |
 | Email | Brevo (HTTPS API, 300 emails/day) | Free |
 
@@ -18,7 +18,7 @@
 
 ## 3. API: Vercel
 1. Go to https://vercel.com/new, sign in with GitHub, and import `shahid-maker-blip/jahan-logistics`.
-2. **Project Name:** `jahan-logistics-api` · **Root Directory:** `backend` (Vercel detects FastAPI in `app/main.py`).
+2. **Project Name:** `jahan-logistics` · **Root Directory:** `backend` (Vercel detects FastAPI in `app/main.py`).
 3. **Environment Variables:**
 
 | Name | Value |
@@ -32,7 +32,7 @@
 | `JWT_SECRET_KEY` | any long random text (40+ characters) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` |
 
-4. Click **Deploy**, then open `https://jahan-logistics-api.vercel.app/health`. It should show
+4. Click **Deploy**, then open `https://jahan-logistics.vercel.app/health`. It should show
    `"database":"connected","email":"configured"`.
 
 If Vercel gives a different URL, add `VITE_API_URL` = that URL in Cloudflare Pages → Settings →
