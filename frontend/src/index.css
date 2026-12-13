@@ -3652,3 +3652,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-confirm { display: flex; flex-direction: column; gap: 6px; min-width: 170px; font-size: 13px; color: #8a1f14; }
 .admin-confirm button { width: 100%; }
 .admin-delete-cell { text-align: right; }
+
+/* Change password */
+.change-password-form { display: grid; gap: 14px; margin-top: 24px; }
+.change-password-form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; color: #344054; }
+.change-password-form input { padding: 12px 14px; border: 1px solid #d0d5dd; border-radius: 10px; font: inherit; }
+.change-password-form input:focus { outline: 2px solid #f4b183; border-color: #e96519; }
+.change-password-form small { color: #667085; }
+.show-toggle { justify-self: start; background: none; border: 0; color: #e96519; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; padding: 0; }
+.logout-button { display: inline-flex; align-items: center; gap: 6px; }

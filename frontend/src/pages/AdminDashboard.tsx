@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck, Trash2, KeyRound } from "lucide-react";
 import "../index.css";
 import { API_URL as API } from "../api";
 
@@ -102,7 +102,7 @@ export default function AdminDashboard() {
   if (loading && !stats) return <main className="portal-page"><p>Loading administration dashboard…</p></main>;
 
   return <main className="portal-page">
-    <header className="portal-header"><Link to="/" className="portal-back"><ArrowLeft size={18}/> Jahan Logistics</Link><div style={{display:"flex",gap:10,alignItems:"center"}}><span style={{fontWeight:700,color:"#e96519"}}><ShieldCheck size={16} style={{verticalAlign:"middle"}}/> ADMIN</span><button className="logout-button" onClick={logout}><LogOut size={16}/> Log out</button></div></header>
+    <header className="portal-header"><Link to="/" className="portal-back"><ArrowLeft size={18}/> Jahan Logistics</Link><div style={{display:"flex",gap:10,alignItems:"center"}}><span style={{fontWeight:700,color:"#e96519"}}><ShieldCheck size={16} style={{verticalAlign:"middle"}}/> ADMIN</span><Link to="/change-password" className="logout-button" style={{textDecoration:"none"}}><KeyRound size={16}/> Change password</Link><button className="logout-button" onClick={logout}><LogOut size={16}/> Log out</button></div></header>
     <section className="portal-welcome"><span className="section-tag">ADMINISTRATION</span><h1>Admin dashboard</h1><p>Manage customers, shipments, tracking updates and website enquiries.</p></section>
     {error && <div className="portal-notice portal-welcome" role="alert">{error}</div>}{notice && <div className="form-status success portal-welcome" role="status">{notice}</div>}
     <section className="portal-stats" style={{gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))"}}><article><Users/><span>Total customers</span><strong>{stats?.total_customers ?? 0}</strong></article><article><Package/><span>Total shipments</span><strong>{stats?.total_shipments ?? 0}</strong></article><article><Truck/><span>In transit</span><strong>{stats?.in_transit ?? 0}</strong></article><article><CheckCircle2/><span>Delivered</span><strong>{stats?.delivered ?? 0}</strong></article></section>

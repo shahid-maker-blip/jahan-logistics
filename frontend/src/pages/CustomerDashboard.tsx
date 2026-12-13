@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Package, Truck, CheckCircle2, LogOut, ArrowLeft } from 'lucide-react';
+import { Package, Truck, CheckCircle2, LogOut, ArrowLeft, KeyRound } from 'lucide-react';
 import '../index.css';
 import { API_URL as API } from "../api";
 type Event = {status:string;location?:string;description?:string;event_time?:string;source:string};
@@ -12,7 +12,7 @@ export default function CustomerDashboard(){
  const logout=()=>{localStorage.removeItem('jahan_access_token');navigate('/');};
  if(busy)return <main className="portal-page"><p>Loading your dashboard…</p></main>;
  if(error)return <main className="portal-page"><p className="portal-error">{error}</p><Link to="/login">Return to login</Link></main>;
- return <main className="portal-page"><header className="portal-header"><Link to="/" className="portal-back"><ArrowLeft size={18}/> Jahan Logistics</Link><button className="logout-button" onClick={logout}><LogOut size={16}/> Log out</button></header>
+ return <main className="portal-page"><header className="portal-header"><Link to="/" className="portal-back"><ArrowLeft size={18}/> Jahan Logistics</Link><div style={{display:'flex',gap:10}}><Link to="/change-password" className="logout-button" style={{textDecoration:'none'}}><KeyRound size={16}/> Change password</Link><button className="logout-button" onClick={logout}><LogOut size={16}/> Log out</button></div></header>
  <section className="portal-welcome"><span className="section-tag">CUSTOMER PORTAL</span><h1>Welcome, {data?.customer.full_name}</h1><p>Manage your shipments and follow their progress.</p>{!data?.customer.email_verified&&<div className="portal-notice">Your email is not verified yet. Ask for a verification link from the account verification page.</div>}</section>
  <section className="portal-stats"><article><Package/><span>Total shipments</span><strong>{data?.total_shipments}</strong></article><article><Truck/><span>In transit</span><strong>{data?.in_transit}</strong></article><article><CheckCircle2/><span>Delivered</span><strong>{data?.delivered}</strong></article></section>
  <section className="portal-list"><div className="portal-list-heading"><div><span className="section-tag">SHIPMENT HISTORY</span><h2>Your shipments</h2></div><Link to="/#tracking" className="primary-button">Track a shipment</Link></div>

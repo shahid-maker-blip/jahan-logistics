@@ -1,5 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -193,3 +194,28 @@ def get_current_customer(
         )
 
     return customer
+
+
+# ============================================
+# CHANGE PASSWORD (signed-in users, incl. admins)
+# ============================================
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+@router.post("/change-password")
+def change_password(
+    data: PasswordChangeRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    customer = get_current_customer(credentials, db)
+    if not verify_password(data.current_password, customer.hashed_password):
+        raise HTTPException(status_code=400, detail="Your current password is incorrect.")
+    if data.current_password == data.new_password:
+        raise HTTPException(status_code=400, detail="Choose a new password that is different from the current one.")
+    customer.hashed_password = hash_password(data.new_password)
+    db.commit()
+    return {"message": "Password changed successfully."}

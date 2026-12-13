@@ -7,6 +7,7 @@ import App from "./App";
 import { LoginPage, SignupPage } from "./pages/AuthPages";
 import CustomerDashboard from "./pages/CustomerDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import ChangePasswordPage from "./pages/ChangePassword";
 import {
   AboutPage,
   ServicesPage,
@@ -37,6 +38,7 @@ createRoot(document.getElementById("root")!).render(
 
         <Route path="/dashboard" element={<CustomerDashboard />} />
         <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
 
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route
