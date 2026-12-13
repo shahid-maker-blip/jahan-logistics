@@ -36,6 +36,10 @@ class AccountStatusUpdate(BaseModel):
 
 
 class AdminShipmentCreate(BaseModel):
+    customer_id: Optional[int] = None          # a registered customer, or...
+    customer_name: Optional[str] = Field(default=None, max_length=150)  # ...a name typed by the admin
+    customer_phone: Optional[str] = Field(default=None, max_length=40)
+    customer_email: Optional[str] = Field(default=None, max_length=255)
     tracking_number: str = Field(min_length=4, max_length=80)
     carrier: str = Field(default="Jahan Logistics", max_length=80)
     service: Optional[str] = None
@@ -83,26 +87,46 @@ def update_customer_status(customer_id: int, data: AccountStatusUpdate,
     return {"message": "Customer account updated", "id": customer.id, "is_active": customer.is_active}
 
 
-@router.post("/shipments/{customer_id}", status_code=status.HTTP_201_CREATED)
-def create_shipment(customer_id: int, data: AdminShipmentCreate,
-                    admin: Customer = Depends(require_admin), db: Session = Depends(get_db)):
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
-    if db.query(Shipment).filter(Shipment.tracking_number == data.tracking_number).first():
+def _create_shipment(data: AdminShipmentCreate, admin: Customer, db: Session):
+    customer = None
+    if data.customer_id:
+        customer = db.query(Customer).filter(Customer.id == data.customer_id).first()
+        if not customer:
+            raise HTTPException(status_code=404, detail="Customer not found")
+    name = (data.customer_name or "").strip() or (customer.full_name if customer else "")
+    if not name:
+        raise HTTPException(status_code=422, detail="Enter the customer's name or choose a registered customer")
+    number = data.tracking_number.strip().upper()
+    if db.query(Shipment).filter(func.upper(Shipment.tracking_number) == number).first():
         raise HTTPException(status_code=409, detail="Tracking number already exists")
-    shipment = Shipment(customer_id=customer_id, tracking_number=data.tracking_number,
+    email = (data.customer_email or "").strip().lower() or (customer.email if customer else None)
+    shipment = Shipment(customer_id=customer.id if customer else None, customer_name=name,
+                        customer_phone=(data.customer_phone or "").strip() or (customer.phone if customer else None),
+                        customer_email=email, tracking_number=number,
                         carrier=data.carrier, service=data.service, origin=data.origin,
                         destination=data.destination, status="Shipment created",
                         estimated_delivery=data.estimated_delivery)
     db.add(shipment)
     db.flush()
     db.add(ShipmentEvent(shipment_id=shipment.id, status="Shipment created", location=data.origin,
-                         description=f"Shipment created by {admin.email}", source="admin"))
+                         description="Shipment booked", source="admin"))
     db.commit()
     db.refresh(shipment)
     return {"id": shipment.id, "tracking_number": shipment.tracking_number,
-            "customer_id": shipment.customer_id, "status": shipment.status}
+            "customer_name": shipment.customer_name, "status": shipment.status}
+
+
+@router.post("/shipments", status_code=status.HTTP_201_CREATED)
+def create_shipment(data: AdminShipmentCreate, admin: Customer = Depends(require_admin),
+                    db: Session = Depends(get_db)):
+    return _create_shipment(data, admin, db)
+
+
+@router.post("/shipments/{customer_id}", status_code=status.HTTP_201_CREATED)
+def create_shipment_for_customer(customer_id: int, data: AdminShipmentCreate,
+                                 admin: Customer = Depends(require_admin), db: Session = Depends(get_db)):
+    data.customer_id = customer_id
+    return _create_shipment(data, admin, db)
 
 
 @router.post("/shipments/{tracking_number}/events")
@@ -121,11 +145,15 @@ def add_shipment_event(tracking_number: str, data: ShipmentEventCreate,
 @router.get("/shipments")
 def list_shipments(_: Customer = Depends(require_admin), db: Session = Depends(get_db)):
     rows = (db.query(Shipment, Customer)
-            .join(Customer, Customer.id == Shipment.customer_id)
+            .outerjoin(Customer, Customer.id == Shipment.customer_id)
             .order_by(desc(Shipment.updated_at)).all())
     return [{"id": s.id, "tracking_number": s.tracking_number, "status": s.status,
              "origin": s.origin, "destination": s.destination, "carrier": s.carrier,
-             "service": s.service, "customer_name": c.full_name, "customer_email": c.email,
+             "service": s.service,
+             "customer_name": s.customer_name or (c.full_name if c else ""),
+             "customer_email": s.customer_email or (c.email if c else ""),
+             "customer_phone": s.customer_phone or (c.phone if c else ""),
+             "registered": c is not None,
              "updated_at": s.updated_at.isoformat() if s.updated_at else None}
             for s, c in rows]
 

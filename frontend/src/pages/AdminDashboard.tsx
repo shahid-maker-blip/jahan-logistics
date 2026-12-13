@@ -6,12 +6,12 @@ import { API_URL as API } from "../api";
 
 type Stats = { total_customers: number; active_customers: number; total_shipments: number; in_transit: number; delivered: number };
 type Customer = { id: number; full_name: string; email: string; phone: string; company?: string | null; role: string; is_active: boolean; email_verified: boolean };
-type ShipmentRow = { id: number; tracking_number: string; status: string; origin: string; destination: string; carrier: string; service?: string | null; customer_name: string; customer_email: string; updated_at?: string | null };
+type ShipmentRow = { id: number; tracking_number: string; status: string; origin: string; destination: string; carrier: string; service?: string | null; customer_name: string; customer_email: string; customer_phone?: string; registered: boolean; updated_at?: string | null };
 type Enquiry = { id: number; kind: string; name: string; email: string; phone?: string | null; freight_type?: string | null; origin?: string | null; destination?: string | null; message?: string | null; email_sent: boolean; created_at?: string | null };
 type Tab = "customers" | "shipments" | "enquiries";
 
 const STATUSES = ["Picked up", "In Transit", "Arrived at hub", "Customs clearance", "Out for delivery", "Delivered", "On hold", "Exception"];
-const emptyForm = { customer_id: "", tracking_number: "", carrier: "Jahan Logistics", service: "Express", origin: "", destination: "", estimated_delivery: "" };
+const emptyForm = { customer_id: "", customer_name: "", customer_phone: "", customer_email: "", tracking_number: "", carrier: "Jahan Logistics", service: "Express", origin: "", destination: "", estimated_delivery: "" };
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -69,8 +69,8 @@ export default function AdminDashboard() {
   const createShipment = async (e: FormEvent) => {
     e.preventDefault(); setNotice(""); setError("");
     try {
-      await request(`/admin/shipments/${Number(form.customer_id)}`, { method: "POST", body: JSON.stringify({ tracking_number: form.tracking_number.trim().toUpperCase(), carrier: form.carrier, service: form.service || null, origin: form.origin, destination: form.destination, estimated_delivery: form.estimated_delivery ? new Date(form.estimated_delivery).toISOString() : null }) });
-      setNotice(`Shipment ${form.tracking_number.toUpperCase()} created. The customer can now track it.`); setForm(emptyForm); setShowCreate(false); setTab("shipments"); await load();
+      await request(`/admin/shipments`, { method: "POST", body: JSON.stringify({ customer_id: form.customer_id ? Number(form.customer_id) : null, customer_name: form.customer_name.trim() || null, customer_phone: form.customer_phone.trim() || null, customer_email: form.customer_email.trim() || null, tracking_number: form.tracking_number.trim().toUpperCase(), carrier: form.carrier, service: form.service || null, origin: form.origin, destination: form.destination, estimated_delivery: form.estimated_delivery ? new Date(form.estimated_delivery).toISOString() : null }) });
+      setNotice(`Shipment ${form.tracking_number.trim().toUpperCase()} created. Share this tracking number with the customer.`); setForm(emptyForm); setShowCreate(false); setTab("shipments"); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create shipment"); }
   };
 
@@ -104,7 +104,10 @@ export default function AdminDashboard() {
 
     <section className="portal-list" style={{marginTop:20}}>
       {showCreate && <form onSubmit={createShipment} className="shipment-card" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginBottom:20}}>
-        <label>Customer<select required value={form.customer_id} onChange={e=>setForm({...form,customer_id:e.target.value})}><option value="">Select customer</option>{customers.filter(c=>c.role==="customer").map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.email}</option>)}</select></label>
+        <label>Customer name *<input required={!form.customer_id} placeholder="Type the customer's name" value={form.customer_name} onChange={e=>setForm({...form,customer_name:e.target.value})}/></label>
+        <label>Customer phone<input placeholder="Optional" value={form.customer_phone} onChange={e=>setForm({...form,customer_phone:e.target.value})}/></label>
+        <label>Customer email<input type="email" placeholder="Optional" value={form.customer_email} onChange={e=>setForm({...form,customer_email:e.target.value})}/></label>
+        <label>Registered account (optional)<select value={form.customer_id} onChange={e=>{const c=customers.find(x=>String(x.id)===e.target.value); setForm({...form,customer_id:e.target.value,customer_name:form.customer_name||c?.full_name||"",customer_email:form.customer_email||c?.email||"",customer_phone:form.customer_phone||c?.phone||""});}}><option value="">No account — walk-in customer</option>{customers.filter(c=>c.role==="customer").map(c=><option key={c.id} value={c.id}>{c.full_name} — {c.email}</option>)}</select></label>
         <label>Tracking number<input required placeholder="e.g. JL-100245" value={form.tracking_number} onChange={e=>setForm({...form,tracking_number:e.target.value})}/></label>
         <label>Carrier<input required value={form.carrier} onChange={e=>setForm({...form,carrier:e.target.value})}/></label>
         <label>Service<input value={form.service} onChange={e=>setForm({...form,service:e.target.value})}/></label>
@@ -112,13 +115,13 @@ export default function AdminDashboard() {
         <label>Destination<input required value={form.destination} onChange={e=>setForm({...form,destination:e.target.value})}/></label>
         <label>Estimated delivery<input type="datetime-local" value={form.estimated_delivery} onChange={e=>setForm({...form,estimated_delivery:e.target.value})}/></label>
         <div style={{display:"flex",alignItems:"end",gap:8}}><button className="primary-button" type="submit">Save shipment</button><button className="logout-button" type="button" onClick={()=>setShowCreate(false)}>Cancel</button></div>
-        {customers.filter(c=>c.role==="customer").length===0 && <p style={{gridColumn:"1/-1",color:"#855400"}}>No customers yet. A customer must sign up on the website before a shipment can be assigned.</p>}
+        <p style={{gridColumn:"1/-1",color:"#667085",margin:0,fontSize:13}}>The customer doesn't need an account. Anyone with the tracking number can track it on the homepage. If an email is entered, the shipment also appears in that person's dashboard if they ever sign up.</p>
       </form>}
 
       {tab === "shipments" && <div style={{overflowX:"auto"}}><table className="admin-table"><thead><tr><th>Tracking #</th><th>Customer</th><th>Route</th><th>Status</th><th>Add tracking update</th></tr></thead><tbody>
         {shipments.length===0 && <tr><td colSpan={5}>No shipments yet. Use “Create shipment”.</td></tr>}
         {shipments.map(s => { const u = updateFor(s.tracking_number); const set = (patch: Partial<typeof u>) => setUpdates(prev => ({...prev, [s.tracking_number]: {...u, ...patch}}));
-          return <tr key={s.id}><td><strong>{s.tracking_number}</strong><br/><small>{s.carrier}{s.service?` · ${s.service}`:""}</small></td><td>{s.customer_name}<br/><small>{s.customer_email}</small></td><td>{s.origin} → {s.destination}</td><td><span className="shipment-status">{s.status}</span></td>
+          return <tr key={s.id}><td><strong>{s.tracking_number}</strong><br/><small>{s.carrier}{s.service?` · ${s.service}`:""}</small></td><td>{s.customer_name}<br/><small>{[s.customer_phone, s.customer_email].filter(Boolean).join(" · ") || (s.registered ? "" : "Walk-in customer")}</small></td><td>{s.origin} → {s.destination}</td><td><span className="shipment-status">{s.status}</span></td>
           <td><form className="admin-inline-form" onSubmit={e=>void addEvent(e,s)}><select value={u.status} onChange={e=>set({status:e.target.value})}>{STATUSES.map(x=><option key={x}>{x}</option>)}</select><input placeholder="Location" value={u.location} onChange={e=>set({location:e.target.value})}/><input placeholder="Note (optional)" value={u.description} onChange={e=>set({description:e.target.value})}/><button className="logout-button" disabled={busyId===s.id} type="submit">{busyId===s.id?"Saving…":"Update"}</button></form></td></tr>; })}
       </tbody></table></div>}
 

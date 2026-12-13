@@ -23,6 +23,15 @@ with engine.begin() as connection:
     if "role" not in columns:
         connection.execute(text("ALTER TABLE customers ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer'"))
 
+    # Shipments can now be created for walk-in customers without an account.
+    ship_cols = {c["name"]: c for c in inspect(connection).get_columns("shipments")}
+    for name, ddl in (("customer_name", "VARCHAR(150)"), ("customer_phone", "VARCHAR(40)"),
+                      ("customer_email", "VARCHAR(255)")):
+        if name not in ship_cols:
+            connection.execute(text(f"ALTER TABLE shipments ADD COLUMN {name} {ddl}"))
+    if engine.dialect.name == "postgresql" and not ship_cols["customer_id"]["nullable"]:
+        connection.execute(text("ALTER TABLE shipments ALTER COLUMN customer_id DROP NOT NULL"))
+
 app = FastAPI(
     title="Jahan Logistics API",
     description="Backend API for Jahan Logistics customer services",

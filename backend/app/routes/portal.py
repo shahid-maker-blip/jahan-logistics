@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 from jose import jwt, JWTError
 
 from app.database import get_db
@@ -280,14 +280,20 @@ def reset_password(
 # CUSTOMER DASHBOARD
 # ============================================
 
+def customer_shipments(db, customer):
+    """Shipments linked to the account, plus ones the admin booked under the same email."""
+    return db.query(Shipment).filter(
+        or_(Shipment.customer_id == customer.id,
+            func.lower(Shipment.customer_email) == customer.email.lower())
+    ).order_by(desc(Shipment.created_at)).all()
+
+
 @router.get("/customer/dashboard")
 def dashboard(
     customer: Customer = Depends(current_customer),
     db: Session = Depends(get_db)
 ):
-    shipments = db.query(Shipment).filter_by(
-        customer_id=customer.id
-    ).order_by(desc(Shipment.created_at)).all()
+    shipments = customer_shipments(db, customer)
 
     return {
         "customer": {
@@ -357,9 +363,7 @@ def shipment_history(
     customer: Customer = Depends(current_customer),
     db: Session = Depends(get_db)
 ):
-    rows = db.query(Shipment).filter_by(
-        customer_id=customer.id
-    ).order_by(desc(Shipment.created_at)).all()
+    rows = customer_shipments(db, customer)
 
     return [shipment_dict(s, db) for s in rows]
 
