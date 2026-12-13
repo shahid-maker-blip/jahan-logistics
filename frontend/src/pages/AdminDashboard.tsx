@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck, Trash2, KeyRound } from "lucide-react";
+import { ArrowLeft, Users, Package, Truck, CheckCircle2, LogOut, RefreshCw, Plus, ShieldCheck, Trash2, KeyRound, Mail } from "lucide-react";
 import "../index.css";
 import { API_URL as API } from "../api";
 
@@ -119,7 +119,7 @@ export default function AdminDashboard() {
     <nav className="admin-tabs">
       {(["shipments","customers","enquiries"] as Tab[]).map(t => <button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t==="shipments"?`Shipments (${shipments.length})`:t==="customers"?`Customers (${customers.length})`:`Enquiries (${enquiries.length})`}</button>)}
       <span style={{flex:1}}/>
-      <button onClick={() => void testEmail()}>✉️ Test email</button>
+      <button onClick={() => void testEmail()}><Mail size={14} style={{verticalAlign:"middle"}}/> Test email</button>
       <button onClick={() => void load()}><RefreshCw size={14} style={{verticalAlign:"middle"}}/> Refresh</button>
       <button className="active" onClick={() => setShowCreate(v => !v)}><Plus size={14} style={{verticalAlign:"middle"}}/> Create shipment</button>
     </nav>
