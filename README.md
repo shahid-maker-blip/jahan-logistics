@@ -6,7 +6,7 @@ A modern, responsive logistics website built to showcase freight services and pr
 
 
 
-**Live Website:** https://jahan-logistics.pages.dev  
+**Live Website:** https://jahan-logistics-web.vercel.app  
 
 **GitHub:** https://github.com/shahid-maker-blip/jahan-logistics
 
@@ -44,7 +44,7 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 
 
-**Status:** Full-stack: customer accounts (sign up, login, email verification, password reset), live shipment tracking, customer and admin dashboards, and quote/contact forms delivered by email. See [DEPLOY.md](DEPLOY.md) for free hosting (Cloudflare Pages + Vercel + Neon + Brevo).
+**Status:** Full-stack: customer accounts (sign up, login, email verification, password reset), live shipment tracking, customer and admin dashboards, and quote/contact forms delivered by email. See [DEPLOY.md](DEPLOY.md) for free hosting (Vercel + Neon + Brevo).
 
 
 
@@ -126,7 +126,7 @@ The project uses React and TypeScript for the frontend, with a Python FastAPI ba
 
 - Git and GitHub
 
-- Cloudflare Pages
+- Vercel
 
 
 
@@ -166,11 +166,11 @@ jahan-logistics/
 
 
 
-The frontend is deployed using Cloudflare Pages and connected to GitHub for version control.
+The frontend and the FastAPI backend are both deployed on Vercel and connected to GitHub, so every push to `main` redeploys them.
 
 
 
-**Live URL:** https://jahan-logistics.pages.dev
+**Live URL:** https://jahan-logistics-web.vercel.app
 
 
 
