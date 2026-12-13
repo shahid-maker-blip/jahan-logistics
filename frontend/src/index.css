@@ -3638,3 +3638,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tracking-section .tracking-result strong { color: #172033; }
 .tracking-section .tracking-result .shipment-status { color: #b65a12; }
 .tracking-section .tracking-result p { color: #606d80; }
+
+/* Status badge: never wrap or overlap */
+.shipment-status { display: inline-block; white-space: nowrap; line-height: 1.2; }
+.admin-table td:nth-child(4) { min-width: 150px; }
+.admin-table td:first-child, .admin-table td:nth-child(2) { min-width: 120px; }
