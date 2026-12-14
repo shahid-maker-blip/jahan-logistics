@@ -15,6 +15,10 @@
 1. Go to https://app.brevo.com and sign up.
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: `shahidraaza30@gmail.com`, then confirm it from Gmail.
 3. **SMTP & API → API Keys → Generate a new API key**, and copy it (`xkeysib-...`).
+   Give it **Transactional email: All** permission.
+4. **Settings → Security → Authorized IPs → Deactivate for API keys.** Vercel's IP addresses keep changing,
+   so Brevo's IP blocking would reject the emails (error `401 unrecognised IP address`).
+   In `/admin`, use **Test email** to check delivery at any time.
 
 ## 3. API: Vercel
 1. Go to https://vercel.com/new, sign in with GitHub, and import `shahid-maker-blip/jahan-logistics`.
