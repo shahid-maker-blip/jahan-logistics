@@ -23,6 +23,9 @@ from app.extended_models import Shipment, ShipmentEvent
 router = APIRouter(prefix="/assistant", tags=["Assistant"])
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+# Last AI error (no secrets), shown on /health to help set things up.
+LAST_AI_ERROR = {"message": ""}
 CONTACT_EMAIL = "Aliraza@jahanlogistics.com.pk"
 
 COMPANY_FACTS = f"""Jahan Logistics is a logistics company in Pakistan ("Moving Your World").
@@ -106,7 +109,8 @@ def _fallback_reply(text: str, found: str | None, summary: str | None) -> str:
         return ("Prices depend on the cargo, route and service, so we prepare a quote for each shipment. "
                 "Fill in the \"Request a Quote\" form on the homepage and our team will email you, "
                 "usually within one business day.")
-    if any(w in t for w in ("service", "road", "air", "ocean", "sea", "warehouse", "storage")):
+    if any(w in t for w in ("service", "road", "air", "ocean", "sea", "warehouse", "storage", "ship", "send",
+                            "deliver", "transport", "move", "bhejna", "bhejni")):
         return ("We offer Road Freight, Air Freight, Ocean Freight and Warehousing. "
                 "Tell me what you'd like to ship and where, or request a quote from the homepage.")
     if any(w in t for w in ("contact", "email", "phone", "call", "talk", "human", "agent", "number")):
@@ -143,11 +147,14 @@ def _ask_groq(messages: list[ChatMessage], lookup_note: str | None) -> str | Non
         with urllib.request.urlopen(request, timeout=25) as response:
             data = json.loads(response.read())
         reply = (data["choices"][0]["message"].get("content") or "").strip()
+        LAST_AI_ERROR["message"] = "" if reply else "AI returned an empty answer"
         return reply or None
     except urllib.error.HTTPError as error:
-        print(f"[ASSISTANT ERROR] Groq {error.code}: {error.read().decode(errors='ignore')[:300]}")
+        LAST_AI_ERROR["message"] = f"Groq {error.code}: {error.read().decode(errors='ignore')[:300]}"
+        print(f"[ASSISTANT ERROR] {LAST_AI_ERROR['message']}")
     except Exception as error:
-        print(f"[ASSISTANT ERROR] {type(error).__name__}: {error}")
+        LAST_AI_ERROR["message"] = f"{type(error).__name__}: {error}"
+        print(f"[ASSISTANT ERROR] {LAST_AI_ERROR['message']}")
     return None
 
 

@@ -11,7 +11,7 @@ from app import extended_models, models  # noqa: F401  (register tables)
 from app.database import Base, engine
 from app.email_service import email_configured
 from app.routes.admin import router as admin_router
-from app.routes.assistant import router as assistant_router
+from app.routes.assistant import LAST_AI_ERROR, router as assistant_router
 from app.routes.auth import router as auth_router
 from app.routes.enquiries import router as enquiries_router
 from app.routes.portal import router as portal_router
@@ -99,4 +99,6 @@ def health_check():
         "status": "healthy" if database == "connected" else "degraded",
         "database": database,
         "email": "configured" if email_configured() else "not configured",
+        "assistant": "ai" if os.getenv("GROQ_API_KEY", "").strip() else "built-in answers (GROQ_API_KEY not set)",
+        "assistant_last_error": LAST_AI_ERROR["message"] or None,
     }
