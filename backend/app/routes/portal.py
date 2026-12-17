@@ -178,7 +178,7 @@ def request_verification(
 
 
 def frontend_url():
-    return os.getenv("FRONTEND_URL", "https://jahan-logistics.pages.dev").rstrip("/")
+    return os.getenv("FRONTEND_URL", "https://jahan-logistics-web.vercel.app").rstrip("/")
 
 
 def send_verification(db, customer):

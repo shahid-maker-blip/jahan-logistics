@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -83,6 +83,40 @@ type TrackingResult = {
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
+    { role: "assistant", content: "Hello! Welcome to Jahan Logistics. I can track a shipment, help with a quote or answer questions about our services. How can I help?" },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatSending, setChatSending] = useState(false);
+  const chatBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatBodyRef.current?.scrollTo({ top: chatBodyRef.current.scrollHeight, behavior: "smooth" });
+  }, [chatMessages, chatSending, chatOpen]);
+
+  const sendChat = async (text: string) => {
+    const content = text.trim();
+    if (!content || chatSending) return;
+    const history = [...chatMessages, { role: "user" as const, content }];
+    setChatMessages(history);
+    setChatInput("");
+    setChatSending(true);
+    try {
+      const result = await apiFetch<{ reply: string }>("/assistant/chat", {
+        method: "POST",
+        // the greeting is UI-only; send the real conversation (last 10 turns)
+        body: JSON.stringify({ messages: history.slice(1).slice(-10) }),
+      });
+      setChatMessages((prev) => [...prev, { role: "assistant", content: result.reply }]);
+    } catch {
+      setChatMessages((prev) => [...prev, {
+        role: "assistant",
+        content: `Sorry, I can't connect right now. Please try again in a moment, or email ${QUOTE_FALLBACK_EMAIL}.`,
+      }]);
+    } finally {
+      setChatSending(false);
+    }
+  };
   const [trackingNumber, setTrackingNumber] = useState("");
   const [trackingMessage, setTrackingMessage] = useState("");
   const [trackingLoading, setTrackingLoading] = useState(false);
@@ -798,7 +832,7 @@ function App() {
 
       {/* CHAT PANEL */}
       {chatOpen && (
-        <div className="chat-panel">
+        <div className="chat-panel" role="dialog" aria-label="Jahan Support chat">
           <div className="chat-header">
             <span>
               <Headset size={20} />
@@ -807,25 +841,38 @@ function App() {
             <small>Customer assistance</small>
           </div>
 
-          <div className="chat-body">
-            <p className="chat-message">
-              Hello! Welcome to Jahan Logistics. How can we help you today?
-            </p>
-            <p className="chat-note">
-              AI customer assistance will be connected to our backend.
-            </p>
+          <div className="chat-body" ref={chatBodyRef} aria-live="polite">
+            {chatMessages.map((m, i) => (
+              <p key={i} className={m.role === "user" ? "chat-message user" : "chat-message"}>
+                {m.content}
+              </p>
+            ))}
+            {chatSending && <p className="chat-message typing"><span /><span /><span /></p>}
+            {chatMessages.length === 1 && !chatSending && (
+              <div className="chat-quick">
+                {["Track my shipment", "Get a quote", "Your services", "Contact the team"].map((q) => (
+                  <button key={q} type="button" onClick={() => void sendChat(q)}>{q}</button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="chat-input">
+          <form
+            className="chat-input"
+            onSubmit={(e) => { e.preventDefault(); void sendChat(chatInput); }}
+          >
             <input
-              disabled
-              placeholder="Chat service coming soon..."
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Type your message or tracking number…"
               aria-label="Chat message"
+              maxLength={1000}
+              disabled={chatSending}
             />
-            <button disabled aria-label="Send message">
+            <button type="submit" disabled={chatSending || !chatInput.trim()} aria-label="Send message">
               <Send size={18} />
             </button>
-          </div>
+          </form>
         </div>
       )}
     </>

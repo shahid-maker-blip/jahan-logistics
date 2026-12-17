@@ -3662,3 +3662,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .show-toggle { justify-self: start; background: none; border: 0; color: #e96519; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; padding: 0; }
 .logout-button { display: inline-flex; align-items: center; gap: 6px; }
 .form-status-link { font-weight: 700; color: inherit; text-decoration: underline; white-space: nowrap; }
+
+/* ===== Live customer assistant chat ===== */
+.chat-panel { display: flex; flex-direction: column; width: 370px; max-height: min(600px, calc(100vh - 130px)); }
+.chat-body { flex: 1; min-height: 220px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #fafbfc; }
+.chat-message { margin: 0; max-width: 86%; align-self: flex-start; white-space: pre-line; word-break: break-word; border-radius: 12px 12px 12px 4px; padding: 10px 13px; font-size: 13.5px; line-height: 1.55; }
+.chat-message.user { align-self: flex-end; background: var(--orange, #e96519); color: #fff; border-radius: 12px 12px 4px 12px; }
+.chat-message.typing { display: inline-flex; gap: 4px; padding: 13px 14px; }
+.chat-message.typing span { width: 7px; height: 7px; border-radius: 50%; background: #e96519; opacity: .4; animation: chatDot 1s infinite; }
+.chat-message.typing span:nth-child(2) { animation-delay: .15s; }
+.chat-message.typing span:nth-child(3) { animation-delay: .3s; }
+@keyframes chatDot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.chat-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chat-quick button { border: 1px solid #f3c7a8; background: #fff; color: #c2540f; border-radius: 20px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.chat-quick button:hover { background: #fff3ea; }
+.chat-input { margin: 0; background: #fff; }
+.chat-input input { font-size: 14px; padding: 10px; }
+.chat-input button { cursor: pointer; border-radius: 8px; padding: 8px; }
+.chat-input button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 480px) { .chat-panel { width: calc(100vw - 24px); right: 12px; } }

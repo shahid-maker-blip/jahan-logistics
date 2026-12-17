@@ -35,6 +35,7 @@
 | `FRONTEND_URL` | `https://jahan-logistics.pages.dev` |
 | `JWT_SECRET_KEY` | any long random text (40+ characters) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` |
+| `GROQ_API_KEY` | optional: Groq key for AI answers in the chat assistant (https://console.groq.com/keys) |
 
 4. Click **Deploy**, then open `https://jahan-logistics.vercel.app/health`. It should show
    `"database":"connected","email":"configured"`.
@@ -46,6 +47,8 @@ Environment variables, then redeploy the site.
 Sign up on the website with **shahidraaza30@gmail.com**, then log in. That account becomes admin and opens `/admin`.
 
 ## How it works
+- **Chat assistant:** the chat bubble answers questions, tracks any tracking number typed in it, and points
+  visitors to the quote form. It works without `GROQ_API_KEY` (built-in answers) and uses AI when the key is set.
 - **Tracking:** in /admin, use *Create shipment*, then use *Update* to add statuses. Anyone can track the
   number on the homepage, and customers also see it in /dashboard.
 - **Quotes / contact form:** saved in the database, emailed to shahidraaza30@gmail.com (Reply-To is the

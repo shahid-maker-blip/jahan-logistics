@@ -11,6 +11,7 @@ from app import extended_models, models  # noqa: F401  (register tables)
 from app.database import Base, engine
 from app.email_service import email_configured
 from app.routes.admin import router as admin_router
+from app.routes.assistant import router as assistant_router
 from app.routes.auth import router as auth_router
 from app.routes.enquiries import router as enquiries_router
 from app.routes.portal import router as portal_router
@@ -78,6 +79,7 @@ app.include_router(auth_router)
 app.include_router(portal_router)
 app.include_router(admin_router)
 app.include_router(enquiries_router)
+app.include_router(assistant_router)
 
 
 @app.get("/")
