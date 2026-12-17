@@ -142,7 +142,10 @@ def _ask_groq(messages: list[ChatMessage], lookup_note: str | None) -> str | Non
         body["reasoning_effort"] = "low"
     request = urllib.request.Request(
         GROQ_URL, data=json.dumps(body).encode(), method="POST",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                 "Accept": "application/json",
+                 # Groq's firewall blocks Python's default "Python-urllib" user agent (error 1010)
+                 "User-Agent": "JahanLogistics-Assistant/1.0 (+https://jahan-logistics-web.vercel.app)"})
     try:
         with urllib.request.urlopen(request, timeout=25) as response:
             data = json.loads(response.read())

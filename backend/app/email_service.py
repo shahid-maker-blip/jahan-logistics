@@ -58,6 +58,7 @@ def _send_brevo(to_email, subject, body, html, reply_to):
             "api-key": os.environ["BREVO_API_KEY"],
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "JahanLogistics/1.0 (+https://jahan-logistics-web.vercel.app)",
         },
         method="POST",
     )
