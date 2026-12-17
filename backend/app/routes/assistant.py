@@ -50,6 +50,10 @@ SYSTEM_PROMPT = f"""You are "Jahan Support", the customer assistant on the Jahan
 Rules:
 - Answer in a friendly, short and clear way (2-5 sentences). Reply in the customer's language
   (English or Roman Urdu/Urdu).
+- Write plain text only: no markdown, no asterisks, no bullet symbols, no headings.
+- Use one script per reply: English, or Roman Urdu, or Urdu script, matching the customer.
+- Don't promise that a particular service or route is possible (e.g. road freight overseas);
+  say the team will confirm the best option in the quote.
 - Only help with Jahan Logistics topics: its services, quotes, tracking, accounts and contact.
   Politely decline anything else.
 - Never invent prices, delivery times, addresses, phone numbers or policies. For pricing say a quote
@@ -150,6 +154,8 @@ def _ask_groq(messages: list[ChatMessage], lookup_note: str | None) -> str | Non
         with urllib.request.urlopen(request, timeout=25) as response:
             data = json.loads(response.read())
         reply = (data["choices"][0]["message"].get("content") or "").strip()
+        reply = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), reply)
+        reply = re.sub(r"^\s*#{1,6}\s*", "", reply, flags=re.M)
         LAST_AI_ERROR["message"] = "" if reply else "AI returned an empty answer"
         return reply or None
     except urllib.error.HTTPError as error:
