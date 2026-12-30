@@ -64,7 +64,7 @@ export default function SceneBackdrop() {
     const frame = (now: number) => {
       if (stop) return; raf = requestAnimationFrame(frame); if (document.hidden) { last = now; return; }
       if (Math.abs(scrollY - y) > 0.5) moved = now; odd = !odd; if (odd && now - moved > 600) return; // half speed while nothing is scrolling, to save battery
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; y = lite ? scrollY : damp(y, scrollY, dt, 10); mx = damp(mx, px, dt, 3); my = damp(my, py, dt, 3); const r = view(dt); if (!r) return;
+      const dt = Math.min(0.4, (now - last) / 1000); last = now; y = lite ? scrollY : damp(y, scrollY, dt, 10); mx = damp(mx, px, dt, 3); my = damp(my, py, dt, 3); const r = view(dt); if (!r) return;
       const [s, u] = r.v.m > 0.5 && r.v.b ? r.v.b : r.v.a;
       if (!engine) { picture(s, u); return; }
       if (engine.draw(r.v.a, r.v.b, r.v.m, { mx, my, t: (now - t0) / 1000 })) { cv.classList.add("in"); if (r.next) engine.load(r.next); } else if (!cv.classList.contains("in")) picture(s, u);
