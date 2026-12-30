@@ -27,7 +27,7 @@ const serviceItems = [
       "Move your goods with coordinated road transportation designed around your delivery requirements. From planned shipments to ongoing distribution, our team focuses on clear communication and dependable handling.",
     icon: Truck,
     scene: "s5",
-    image: "/scenes/l/s5_5.webp?v=2",
+    image: "/scenes/card-road.webp?v=3",
     points: ["Domestic cargo movement", "Cross-border transportation coordination", "Flexible shipment planning"],
   },
   {
@@ -38,7 +38,7 @@ const serviceItems = [
       "When timing matters, air freight offers a fast connection between markets. We help coordinate air cargo requirements and keep communication clear throughout the shipping process.",
     icon: Plane,
     scene: "s4",
-    image: "/scenes/l/s4_2.webp?v=2",
+    image: "/scenes/card-air.webp?v=3",
     points: ["Time-sensitive cargo coordination", "International air cargo support", "Shipment planning and updates"],
   },
   {
@@ -49,7 +49,7 @@ const serviceItems = [
       "Ocean freight is a practical choice for larger shipments and international trade. We help businesses coordinate sea cargo requirements with a focus on planning, communication and cost awareness.",
     icon: Ship,
     scene: "s2",
-    image: "/scenes/l/s2_6.webp?v=2",
+    image: "/scenes/card-ocean.webp?v=3",
     points: ["International sea cargo coordination", "Container shipment planning", "Support for commercial cargo movement"],
   },
   {
@@ -60,7 +60,7 @@ const serviceItems = [
       "Keep your supply chain organised with warehousing support built around careful handling, inventory visibility and efficient distribution planning.",
     icon: Warehouse,
     scene: "s3",
-    image: "/scenes/l/s3_9.webp?v=2",
+    image: "/scenes/card-warehouse.webp?v=3",
     points: ["Secure storage coordination", "Inventory and goods handling support", "Distribution planning"],
   },
 ];
@@ -108,7 +108,7 @@ function SiteFooter() {
       <div className="footer-main">
         <div className="footer-brand-section">
           <Link viewTransition to="/" className="footer-brand">
-            <img src="/logo-light.webp" alt="Jahan Logistics" className="footer-logo" />
+            <img src="/logo.webp" alt="Jahan Logistics" className="footer-logo" />
           </Link>
           <p>Connecting possibilities through logistics.</p>
         </div>

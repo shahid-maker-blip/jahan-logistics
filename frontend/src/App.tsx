@@ -759,7 +759,7 @@ function App() {
           <div className="footer-brand-section">
             <Link viewTransition to="/" className="footer-brand">
               <img
-                src="/logo-light.webp"
+                src="/logo.webp"
                 alt="Jahan Logistics"
                 className="footer-logo"
               />

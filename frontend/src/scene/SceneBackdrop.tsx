@@ -5,10 +5,11 @@
 //   data-go                     a form was sent: travel on to the end of the scene
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
-import type { SceneEngine, SceneId } from "./engine";
+import type { Folder, SceneEngine, SceneId } from "./engine";
 import "./scene.css";
 
 type Shot = [SceneId, number];
+const AVIF = "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAJQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAgAAAAIAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAALW1kYXQSAAoIGAA2iAhoNCAyFxrHh4XhzDDDAoAAAJA1jjv5pkvJ4SQQ";
 type View = { a: Shot; b: Shot | null; m: number };
 const ALL: SceneId[] = ["s1", "s2", "s3", "s4", "s5"], STOPS = [0.45, 1.5, 2.45, 3.4, 4.5, 4.95];
 const PUBLIC = /^\/($|about\/?$|services(\/|$)|contact\/?$|login\/?$|signup\/?$)/;
@@ -29,13 +30,13 @@ export default function SceneBackdrop() {
   useEffect(() => {
     if (!on || !canvas.current || !still.current) return;
     const cv = canvas.current, pics = still.current, net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    const small = Math.min(innerWidth, screen.width) <= 820 || net?.effectiveType === "3g", folder = small ? "s" : "l";
+    const thin = net?.effectiveType === "3g"; let folder: Folder = innerWidth > innerHeight && !thin ? "w" : thin ? "s" : "m";
     // plain pictures instead of 3D for data saver, very slow connections and people who prefer less motion
     const lite = matchMedia("(prefers-reduced-motion: reduce)").matches || !!net?.saveData || /2g/.test(net?.effectiveType || "");
-    let engine: SceneEngine | null = null, stop = false, raf = 0, last = performance.now(), y = scrollY, mx = 0, my = 0, px = 0, py = 0, shown = "", odd = false, moved = 0;
+    let engine: SceneEngine | null = null, stop = false, raf = 0, last = performance.now(), y = scrollY, mx = 0, my = 0, px = 0, py = 0, shown = "", odd = false, moved = 0, rest = 0;
     const travel = new WeakMap<Element, number>(), t0 = last;
 
-    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.webp?v=2`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
+    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.${folder === "s" ? "webp" : "avif"}?v=3`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
 
     const sections = () => [...document.querySelectorAll<HTMLElement>("[data-scene]")].filter((e) => e.offsetHeight);
     const shot = (e: HTMLElement, q: number, dt: number): View => {
@@ -65,15 +66,18 @@ export default function SceneBackdrop() {
       if (stop) return; raf = requestAnimationFrame(frame); if (document.hidden) { last = now; return; }
       if (Math.abs(scrollY - y) > 0.5) moved = now; odd = !odd; if (odd && now - moved > 600) return; // half speed while nothing is scrolling, to save battery
       const dt = Math.min(0.4, (now - last) / 1000); last = now; y = lite ? scrollY : damp(y, scrollY, dt, 10); mx = damp(mx, px, dt, 3); my = damp(my, py, dt, 3); const r = view(dt); if (!r) return;
+      // when scrolling stops, finish a dissolve towards the nearer scene and let the camera settle on a sharp picture
+      const calm = now - moved > 220; rest = damp(rest, calm ? 1 : 0, dt, calm ? 2.6 : 7); r.v.m += (Math.round(r.v.m) - r.v.m) * rest;
       const [s, u] = r.v.m > 0.5 && r.v.b ? r.v.b : r.v.a;
       if (!engine) { picture(s, u); return; }
-      if (engine.draw(r.v.a, r.v.b, r.v.m, { mx, my, t: (now - t0) / 1000 })) { cv.classList.add("in"); if (r.next) engine.load(r.next); } else if (!cv.classList.contains("in")) picture(s, u);
+      if (engine.draw(r.v.a, r.v.b, r.v.m, { mx, my, t: (now - t0) / 1000, settle: rest, calm })) { cv.classList.add("in"); if (r.next) engine.load(r.next); } else if (!cv.classList.contains("in")) picture(s, u);
     };
-    raf = requestAnimationFrame(frame);
+    // older browsers without AVIF pictures get the small WebP set
+    const test = new Image(); test.src = AVIF; const ready = test.decode().catch(() => { folder = "s"; }).then(() => { if (!stop) raf = requestAnimationFrame(frame); });
     const point = (e: PointerEvent) => { if (e.pointerType === "mouse") { px = (e.clientX / innerWidth - 0.5) * 2; py = (0.5 - e.clientY / innerHeight) * 1.4; } }, lost = () => { engine = null; shown = ""; cv.classList.remove("in"); };
     addEventListener("pointermove", point); cv.addEventListener("webglcontextlost", lost);
     // the page itself comes first; the 3D player is fetched once the browser is free
-    const boot = () => { if (!stop && !lite) import("./engine").then((m) => { if (!stop) engine = new m.SceneEngine(cv, folder); }).catch((e) => console.warn("3D backdrop is off:", e)); }, idle = "requestIdleCallback" in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 300) as unknown as number;
+    const boot = () => { if (!stop && !lite) ready.then(() => import("./engine")).then((m) => { if (!stop) engine = new m.SceneEngine(cv, folder); }).catch((e) => console.warn("3D backdrop is off:", e)); }, idle = "requestIdleCallback" in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 300) as unknown as number;
     return () => { stop = true; cancelAnimationFrame(raf); removeEventListener("pointermove", point); cv.removeEventListener("webglcontextlost", lost); if ("cancelIdleCallback" in window) cancelIdleCallback(idle); else clearTimeout(idle); engine?.destroy(); };
   }, [on]);
 

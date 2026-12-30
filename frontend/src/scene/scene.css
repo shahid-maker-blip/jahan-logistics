@@ -10,8 +10,12 @@ html.scene, html.scene body, html.scene #root { background: transparent; }
 html.scene main, html.scene .public-page { background: transparent !important; overflow: visible; }
 html.scene main:not(.auth-page) > section { background: transparent !important; border: 0 !important; box-shadow: none !important; margin: 0 auto !important; width: 100% !important; max-width: 1320px !important; min-height: 112vh; padding: 14vh clamp(18px, 4vw, 64px) 32vh !important; box-sizing: border-box; border-radius: 0 !important; overflow: visible !important; scroll-margin-top: -4vh; }
 html.scene main:not(.auth-page) > section::before, html.scene main:not(.auth-page) > section::after { display: none !important; }
-html.scene .footer { position: relative; }
-html.scene .footer p, html.scene .footer a, html.scene .footer-bottom { color: #b9c3cd; }
+/* light footer, so the black and orange logo can be used as it is */
+html.scene .footer { position: relative; background: #f5f5f3 !important; color: #46515d !important; border-top: 0; }
+html.scene .footer :is(h3, strong) { color: #131c27 !important; }
+html.scene .footer :is(p, a, span, button) { color: #46515d; }
+html.scene .footer a:hover, html.scene .footer .back-to-top:hover { color: #b8430c !important; }
+html.scene .footer-bottom { border-top: 1px solid #dcdcd7 !important; }
 html.scene .footer-logo { filter: none !important; opacity: 1 !important; }
 
 /* panels that keep text easy to read over the picture */
@@ -81,3 +85,6 @@ html.scene .auth-visual { background: transparent !important; }
   .scene-bg canvas, .scene-still img { transition: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }
+
+html.scene .service-benefit-list > div { background: rgba(255, 255, 255, 0.95) !important; color: #1b2633; }
+html.scene .service-benefit-list span { color: #1b2633 !important; }
