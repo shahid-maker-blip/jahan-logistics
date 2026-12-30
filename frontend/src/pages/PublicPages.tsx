@@ -26,8 +26,8 @@ const serviceItems = [
     description:
       "Move your goods with coordinated road transportation designed around your delivery requirements. From planned shipments to ongoing distribution, our team focuses on clear communication and dependable handling.",
     icon: Truck,
-    image:
-      "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1600&q=85",
+    scene: "s5",
+    image: "/scenes/l/s5_5.webp",
     points: ["Domestic cargo movement", "Cross-border transportation coordination", "Flexible shipment planning"],
   },
   {
@@ -37,8 +37,8 @@ const serviceItems = [
     description:
       "When timing matters, air freight offers a fast connection between markets. We help coordinate air cargo requirements and keep communication clear throughout the shipping process.",
     icon: Plane,
-    image:
-      "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1600&q=85",
+    scene: "s4",
+    image: "/scenes/l/s4_2.webp",
     points: ["Time-sensitive cargo coordination", "International air cargo support", "Shipment planning and updates"],
   },
   {
@@ -48,8 +48,8 @@ const serviceItems = [
     description:
       "Ocean freight is a practical choice for larger shipments and international trade. We help businesses coordinate sea cargo requirements with a focus on planning, communication and cost awareness.",
     icon: Ship,
-    image:
-      "https://images.unsplash.com/photo-1494412519320-aa613dfb7738?auto=format&fit=crop&w=1600&q=85",
+    scene: "s2",
+    image: "/scenes/l/s2_6.webp",
     points: ["International sea cargo coordination", "Container shipment planning", "Support for commercial cargo movement"],
   },
   {
@@ -59,8 +59,8 @@ const serviceItems = [
     description:
       "Keep your supply chain organised with warehousing support built around careful handling, inventory visibility and efficient distribution planning.",
     icon: Warehouse,
-    image:
-      "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=85",
+    scene: "s3",
+    image: "/scenes/l/s3_9.webp",
     points: ["Secure storage coordination", "Inventory and goods handling support", "Distribution planning"],
   },
 ];
@@ -71,9 +71,9 @@ function SiteHeader() {
 
   return (
     <header className="navbar">
-      <Link to="/" className="brand" onClick={closeMenu}>
+      <Link viewTransition to="/" className="brand" onClick={closeMenu}>
         <img
-          src="/jahan-logistics-logo-transparent.png"
+          src="/logo.webp"
           alt="Jahan Logistics"
           className="brand-logo"
         />
@@ -87,14 +87,14 @@ function SiteHeader() {
         {menuOpen ? <X size={25} /> : <Menu size={25} />}
       </button>
       <nav className={menuOpen ? "nav-links open" : "nav-links"}>
-        <Link to="/" onClick={closeMenu}>Home</Link>
-        <Link to="/about" onClick={closeMenu}>About Us</Link>
-        <Link to="/services" onClick={closeMenu}>Services</Link>
-        <Link to="/contact" onClick={closeMenu}>Contact</Link>
+        <Link viewTransition to="/" onClick={closeMenu}>Home</Link>
+        <Link viewTransition to="/about" onClick={closeMenu}>About Us</Link>
+        <Link viewTransition to="/services" onClick={closeMenu}>Services</Link>
+        <Link viewTransition to="/contact" onClick={closeMenu}>Contact</Link>
       </nav>
       <div className="nav-actions">
-        <Link to="/login" className="login-link">Log in</Link>
-        <Link to="/signup" className="signup-button">
+        <Link viewTransition to="/login" className="login-link">Log in</Link>
+        <Link viewTransition to="/signup" className="signup-button">
           Get Started <ArrowUpRight size={16} />
         </Link>
       </div>
@@ -107,27 +107,27 @@ function SiteFooter() {
     <footer className="footer" id="footer">
       <div className="footer-main">
         <div className="footer-brand-section">
-          <Link to="/" className="footer-brand">
-            <img src="/jahan-logistics-logo-transparent.png" alt="Jahan Logistics" className="footer-logo" />
+          <Link viewTransition to="/" className="footer-brand">
+            <img src="/logo-light.webp" alt="Jahan Logistics" className="footer-logo" />
           </Link>
           <p>Connecting possibilities through logistics.</p>
         </div>
         <div className="footer-column">
           <h3>Quick Links</h3>
-          <Link to="/">Home</Link>
-          <Link to="/about">About Us</Link>
-          <Link to="/services">Our Services</Link>
-          <Link to="/contact">Contact</Link>
+          <Link viewTransition to="/">Home</Link>
+          <Link viewTransition to="/about">About Us</Link>
+          <Link viewTransition to="/services">Our Services</Link>
+          <Link viewTransition to="/contact">Contact</Link>
         </div>
         <div className="footer-column">
           <h3>Our Services</h3>
-          {serviceItems.map((item) => <Link key={item.slug} to={`/services/${item.slug}`}>{item.title}</Link>)}
+          {serviceItems.map((item) => <Link viewTransition key={item.slug} to={`/services/${item.slug}`}>{item.title}</Link>)}
         </div>
         <div className="footer-column">
           <h3>Get in Touch</h3>
           <a href="mailto:Aliraza@jahanlogistics.com.pk">Email Our Team</a>
-          <Link to="/contact">Request Information</Link>
-          <Link to="/contact">Business Enquiries</Link>
+          <Link viewTransition to="/contact">Request Information</Link>
+          <Link viewTransition to="/contact">Business Enquiries</Link>
         </div>
       </div>
       <div className="footer-bottom">
@@ -154,18 +154,15 @@ export function AboutPage() {
   return (
     <PageShell>
       <main className="public-page">
-        <section className="public-hero about-page-hero">
+        <section className="public-hero about-page-hero" data-scene="s3,0.05,0.9">
           <div className="public-hero-copy">
             <span className="section-tag">ABOUT JAHAN LOGISTICS</span>
             <h1>Moving your world. <span>Connecting possibilities.</span></h1>
             <p>We aim to make logistics simpler through dependable transportation, thoughtful coordination and a customer-focused approach.</p>
-            <Link to="/contact" className="primary-button">Talk to our team <ArrowRight size={18} /></Link>
-          </div>
-          <div className="public-hero-image">
-            <img src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1400&q=85" alt="Modern logistics warehouse" />
+            <Link viewTransition to="/contact" className="primary-button">Talk to our team <ArrowRight size={18} /></Link>
           </div>
         </section>
-        <section className="public-content-section">
+        <section className="public-content-section" data-scene="s1,0,0.98">
           <div className="public-section-heading">
             <span className="section-tag">WHO WE ARE</span>
             <h2>Logistics built around your business.</h2>
@@ -177,9 +174,11 @@ export function AboutPage() {
             <article><Clock3 /><h3>Customer focused</h3><p>Responsive support that keeps your requirements and timelines in view.</p></article>
           </div>
         </section>
-        <section className="public-cta">
+        <section className="public-cta" data-scene="s2,0,0.95">
+          <div className="cta-panel">
           <div><span className="section-tag">LET'S WORK TOGETHER</span><h2>Have logistics requirements?</h2><p>Tell us what you need to move and our team can discuss the next step.</p></div>
-          <Link to="/contact" className="primary-button">Contact our team <ArrowRight size={18} /></Link>
+          <Link viewTransition to="/contact" className="primary-button">Contact our team <ArrowRight size={18} /></Link>
+          </div>
         </section>
       </main>
     </PageShell>
@@ -190,12 +189,14 @@ export function ServicesPage() {
   return (
     <PageShell>
       <main className="public-page">
-        <section className="public-page-heading">
+        <section className="public-page-heading" data-scene="s1,0,0.95">
+          <div className="panel">
           <span className="section-tag">OUR SERVICES</span>
           <h1>Logistics solutions for <span>every journey.</span></h1>
           <p>Explore our transportation and logistics services. Select a service to learn more about how it can support your business.</p>
+          </div>
         </section>
-        <section className="public-service-grid">
+        <section className="public-service-grid" data-scene="s5|s4|s2|s3">
           {serviceItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -205,7 +206,7 @@ export function ServicesPage() {
                   <span className="public-service-icon"><Icon size={25} /></span>
                   <h2>{item.title}</h2>
                   <p>{item.short}</p>
-                  <Link to={`/services/${item.slug}`} className="text-link">Explore service <ArrowRight size={17} /></Link>
+                  <Link viewTransition to={`/services/${item.slug}`} className="text-link">Explore service <ArrowRight size={17} /></Link>
                 </div>
               </article>
             );
@@ -223,10 +224,10 @@ export function ServiceDetailPage() {
   if (!service) {
     return (
       <PageShell>
-        <main className="public-page public-not-found">
+        <main className="public-page public-not-found" data-scene="s1,0,0.5">
           <span className="section-tag">SERVICE NOT FOUND</span>
           <h1>We couldn't find that service.</h1>
-          <Link to="/services" className="primary-button">View all services <ArrowRight size={18} /></Link>
+          <Link viewTransition to="/services" className="primary-button">View all services <ArrowRight size={18} /></Link>
         </main>
       </PageShell>
     );
@@ -236,17 +237,16 @@ export function ServiceDetailPage() {
   return (
     <PageShell>
       <main className="public-page">
-        <section className="service-detail-hero">
+        <section className="service-detail-hero" data-scene={`${service.scene},0,0.42`}>
           <div className="service-detail-copy">
             <span className="section-tag">JAHAN LOGISTICS SERVICES</span>
             <span className="public-service-icon"><Icon size={27} /></span>
             <h1>{service.title}</h1>
             <p>{service.description}</p>
-            <Link to="/contact" className="primary-button">Request information <ArrowRight size={18} /></Link>
+            <Link viewTransition to="/contact" className="primary-button">Request information <ArrowRight size={18} /></Link>
           </div>
-          <div className="service-detail-image"><img src={service.image} alt={service.title} /></div>
         </section>
-        <section className="public-content-section service-detail-benefits">
+        <section className="public-content-section service-detail-benefits" data-scene={`${service.scene},0.42,0.75`}>
           <div className="public-section-heading">
             <span className="section-tag">HOW WE CAN HELP</span>
             <h2>Support shaped around your shipment.</h2>
@@ -256,9 +256,11 @@ export function ServiceDetailPage() {
             {service.points.map((point) => <div key={point}><PackageCheck size={21} /><span>{point}</span></div>)}
           </div>
         </section>
-        <section className="public-cta">
+        <section className="public-cta" data-scene={`${service.scene},0.75,1`}>
+          <div className="cta-panel">
           <div><span className="section-tag">READY TO GET STARTED?</span><h2>Let's discuss your {service.title.toLowerCase()} needs.</h2><p>Our team is ready to hear about your shipment requirements.</p></div>
-          <Link to="/contact" className="primary-button">Contact our team <ArrowRight size={18} /></Link>
+          <Link viewTransition to="/contact" className="primary-button">Contact our team <ArrowRight size={18} /></Link>
+          </div>
         </section>
       </main>
     </PageShell>
@@ -308,12 +310,14 @@ export function ContactPage() {
   return (
     <PageShell>
       <main className="public-page">
-        <section className="public-page-heading contact-page-heading">
+        <section className="public-page-heading contact-page-heading" data-scene="s5,0,0.45">
+          <div className="panel">
           <span className="section-tag">LET'S CONNECT</span>
           <h1>Let's move your business <span>forward.</span></h1>
           <p>Share your logistics requirements with our team. We'll be glad to hear from you.</p>
+          </div>
         </section>
-        <section className="contact-page-layout">
+        <section className="contact-page-layout" data-scene="s5,0.45,0.75" data-go={status?.kind === "success" ? "" : undefined}>
           <div className="contact-information">
             <h2>Get in touch</h2>
             <p>For shipment enquiries, service information or business discussions, contact our team.</p>

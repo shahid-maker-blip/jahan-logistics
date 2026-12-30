@@ -16,9 +16,9 @@ import {
 
 function BrandLogo() {
   return (
-    <Link to="/" className="auth-brand">
+    <Link viewTransition to="/" className="auth-brand">
       <img
-        src="/jahan-logistics-logo-transparent.png"
+        src="/logo.webp"
         alt="Jahan Logistics"
       />
     </Link>
@@ -107,7 +107,7 @@ export function LoginPage() {
             <div className="auth-label-row">
               <label htmlFor="login-password">Password</label>
 
-              <Link to="/forgot-password" className="auth-text-button">
+              <Link viewTransition to="/forgot-password" className="auth-text-button">
   Forgot password?
 </Link>
             </div>
@@ -156,10 +156,10 @@ export function LoginPage() {
             )}
           </form>
 
-          <p className="auth-switch"><Link to="/verify-request">Resend email verification</Link></p>
+          <p className="auth-switch"><Link viewTransition to="/verify-request">Resend email verification</Link></p>
           <p className="auth-switch">
             Don't have an account?
-            <Link to="/signup"> Create an account</Link>
+            <Link viewTransition to="/signup"> Create an account</Link>
           </p>
         </div>
 
@@ -168,11 +168,7 @@ export function LoginPage() {
         </p>
       </section>
 
-      <aside className="auth-visual">
-        <img
-          src="https://images.unsplash.com/photo-1494412519320-aa613dfb7738?auto=format&fit=crop&w=1400&q=85"
-          alt="Shipping containers at a logistics port"
-        />
+      <aside className="auth-visual" data-scene="s2,0.1,0.9">
 
         <div className="auth-visual-overlay">
           <span>JAHAN LOGISTICS</span>
@@ -449,7 +445,7 @@ const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
 
           <p className="auth-switch">
             Already have an account?
-            <Link to="/login"> Sign in</Link>
+            <Link viewTransition to="/login"> Sign in</Link>
           </p>
         </div>
 
@@ -458,11 +454,7 @@ const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
         </p>
       </section>
 
-      <aside className="auth-visual">
-        <img
-          src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1400&q=85"
-          alt="Logistics warehouse"
-        />
+      <aside className="auth-visual" data-scene="s3,0.1,0.9">
 
         <div className="auth-visual-overlay">
           <span>JAHAN LOGISTICS</span>

@@ -21,11 +21,14 @@ import {
   VerifyRequestPage,
 } from "./pages/AccountActions";
 
+import SceneBackdrop from "./scene/SceneBackdrop";
+
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
+      <SceneBackdrop />
       <Routes>
         <Route path="/" element={<App />} />
         <Route path="/about" element={<AboutPage />} />

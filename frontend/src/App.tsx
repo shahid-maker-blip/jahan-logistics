@@ -24,6 +24,7 @@ import {
 import { Link } from "react-router-dom";
 
 import "./index.css";
+import { trackStage } from "./scene/stage";
 import { API_URL, ApiError, QUOTE_FALLBACK_EMAIL, apiFetch, wakeBackend } from "./api";
 
 // ========================================
@@ -129,22 +130,19 @@ function App() {
 
   const heroSlides = [
     {
-      image: "https://images.unsplash.com/photo-1494412519320-aa613dfb7738?auto=format&fit=crop&w=1600&q=90",
-      alt: "Cargo containers aboard a commercial freight vessel",
+      scene: "s2",
       title: "Logistics made simpler",
       subtitle: "Connecting businesses across every journey",
       tag: "GLOBAL FREIGHT NETWORK",
     },
     {
-      image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=90",
-      alt: "Modern distribution warehouse with organized freight",
+      scene: "s3",
       title: "Every shipment matters",
       subtitle: "Coordinated support from pickup to delivery",
       tag: "SMARTER CARGO HANDLING",
     },
     {
-      image: "https://images.unsplash.com/photo-1569154941061-e231b4725ef1?auto=format&fit=crop&w=1600&q=90",
-      alt: "Commercial aircraft positioned at an airport apron",
+      scene: "s4",
       title: "Connecting every destination",
       subtitle: "Professional air cargo solutions for time-sensitive freight",
       tag: "AIR CARGO CONNECTIVITY",
@@ -302,9 +300,9 @@ function App() {
       ================================== */}
 
       <header className="navbar">
-        <Link to="/" className="brand">
+        <Link viewTransition to="/" className="brand">
           <img
-            src="/jahan-logistics-logo-transparent.png"
+            src="/logo.webp"
             alt="Jahan Logistics"
             className="brand-logo"
           />
@@ -320,19 +318,19 @@ function App() {
         </button>
 
         <nav className={menuOpen ? "nav-links open" : "nav-links"}>
-          <Link to="/" onClick={closeMenu}>
+          <Link viewTransition to="/" onClick={closeMenu}>
             Home
           </Link>
 
-          <Link to="/about" onClick={closeMenu}>
+          <Link viewTransition to="/about" onClick={closeMenu}>
             About Us
           </Link>
 
-          <Link to="/services" onClick={closeMenu}>
+          <Link viewTransition to="/services" onClick={closeMenu}>
             Services
           </Link>
 
-          <Link to="/contact" onClick={closeMenu}>
+          <Link viewTransition to="/contact" onClick={closeMenu}>
             Contact
           </Link>
         </nav>
@@ -355,14 +353,14 @@ function App() {
             </div>
           ) : (
             <>
-              <a href="/login" className="login-link">
+              <Link viewTransition to="/login" className="login-link">
                 {profileLoading ? "..." : "Log in"}
-              </a>
+              </Link>
 
-              <a href="/signup" className="signup-button">
+              <Link viewTransition to="/signup" className="signup-button">
                 Get Started
                 <ArrowUpRight size={16} />
-              </a>
+              </Link>
             </>
           )}
         </div>
@@ -373,7 +371,7 @@ function App() {
             HERO SECTION
         ================================== */}
 
-        <section className="hero" id="home">
+        <section className="hero" id="home" data-scene={`${heroSlides[heroSlide].scene},0.06,0.86`}>
           <div className="hero-content">
             <div className="eyebrow">
               <Globe2 size={16} />
@@ -396,7 +394,7 @@ function App() {
                 <ArrowRight size={18} />
               </a>
 
-              <Link to="/services" className="secondary-button">
+              <Link viewTransition to="/services" className="secondary-button">
                 Explore Services
               </Link>
             </div>
@@ -420,12 +418,6 @@ function App() {
           </div>
 
           <div className="hero-image" aria-label="Jahan Logistics service highlights">
-            <img
-              key={heroSlides[heroSlide].image}
-              src={heroSlides[heroSlide].image}
-              alt={heroSlides[heroSlide].alt}
-            />
-            <div className="hero-image-shade" />
             <div className="hero-image-topline">
               <span className="hero-live-dot" />
               {heroSlides[heroSlide].tag}
@@ -440,7 +432,7 @@ function App() {
             </div>
 
             <div className="hero-slider-controls">
-              <div className="hero-slider-dots" aria-label="Choose featured image">
+              <div className="hero-slider-dots" aria-label="Choose featured scene">
                 {heroSlides.map((slide, index) => (
                   <button
                     key={slide.title}
@@ -453,8 +445,8 @@ function App() {
                 ))}
               </div>
               <div className="hero-slider-arrows">
-                <button type="button" onClick={() => setHeroSlide((heroSlide + heroSlides.length - 1) % heroSlides.length)} aria-label="Previous featured image"><ChevronLeft size={19} /></button>
-                <button type="button" onClick={() => setHeroSlide((heroSlide + 1) % heroSlides.length)} aria-label="Next featured image"><ChevronRight size={19} /></button>
+                <button type="button" onClick={() => setHeroSlide((heroSlide + heroSlides.length - 1) % heroSlides.length)} aria-label="Previous featured scene"><ChevronLeft size={19} /></button>
+                <button type="button" onClick={() => setHeroSlide((heroSlide + 1) % heroSlides.length)} aria-label="Next featured scene"><ChevronRight size={19} /></button>
               </div>
             </div>
             <div className="hero-image-index"><strong>0{heroSlide + 1}</strong><span>/ 0{heroSlides.length}</span></div>
@@ -465,7 +457,8 @@ function App() {
             SHIPMENT TRACKING
         ================================== */}
 
-        <section className="tracking-section" id="tracking">
+        <section className="tracking-section" id="tracking" data-scene="s1,0,0.95" data-track={trackingResult ? trackStage(trackingResult) : undefined}>
+          <div className="tracking-panel">
           <div className="tracking-heading">
             <span className="section-tag">
               SHIPMENT TRACKING
@@ -540,13 +533,14 @@ function App() {
               </div>
             </article>
           )}
+          </div>
         </section>
 
         {/* ==================================
             SERVICES SECTION
         ================================== */}
 
-        <section className="services-section" id="services">
+        <section className="services-section" id="services" data-scene="s5|s4|s2|s3">
           <div className="section-heading">
             <div>
               <span className="section-tag">
@@ -558,7 +552,7 @@ function App() {
               </h2>
             </div>
 
-            <Link to="/contact" className="text-link">
+            <Link viewTransition to="/contact" className="text-link">
               Discuss your requirements
               <ArrowUpRight size={17} />
             </Link>
@@ -581,7 +575,7 @@ function App() {
 
                   <p>{service.description}</p>
 
-                  <Link to={`/services/${service.slug}`}>
+                  <Link viewTransition to={`/services/${service.slug}`}>
                     Learn more
                     <ArrowRight size={16} />
                   </Link>
@@ -595,7 +589,7 @@ function App() {
             REQUEST A QUOTE
         ================================== */}
 
-        <section className="quote-section" id="quote">
+        <section className="quote-section" id="quote" data-scene="s4,0.1,0.65" data-go={quoteStatus?.kind === "success" ? "" : undefined}>
           <div className="quote-intro">
             <span className="section-tag">REQUEST A QUOTE</span>
             <h2>Let's move your next shipment.</h2>
@@ -670,7 +664,7 @@ function App() {
             WHY CHOOSE US
         ================================== */}
 
-        <section className="trust-section">
+        <section className="trust-section" data-scene="s2,0.1,0.95">
           <div className="trust-heading">
             <span className="section-tag">THE JAHAN APPROACH</span>
             <h2>Logistics built around your business.</h2>
@@ -702,15 +696,7 @@ function App() {
             ABOUT SECTION
         ================================== */}
 
-        <section className="about-section" id="about">
-          <div className="about-image">
-            <img
-              src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1000&q=85"
-              alt="Modern logistics warehouse"
-              loading="lazy"
-            />
-          </div>
-
+        <section className="about-section" id="about" data-scene="s3,0.05,0.95">
           <div className="about-content">
             <span className="section-tag">
               ABOUT JAHAN LOGISTICS
@@ -726,7 +712,7 @@ function App() {
               and a customer-focused approach.
             </p>
 
-            <Link to="/contact" className="primary-button">
+            <Link viewTransition to="/contact" className="primary-button">
               Get in Touch
               <ArrowRight size={18} />
             </Link>
@@ -737,7 +723,8 @@ function App() {
             CONTACT SECTION
         ================================== */}
 
-        <section className="contact-section" id="contact">
+        <section className="contact-section" id="contact" data-scene="s5,0,1">
+          <div className="cta-panel">
           <div>
             <span className="section-tag">
               LET'S CONNECT
@@ -751,12 +738,14 @@ function App() {
           </div>
 
           <Link
+            viewTransition
             to="/contact"
             className="primary-button"
           >
             Contact Our Team
             <ArrowRight size={18} />
           </Link>
+          </div>
         </section>
       </main>
 
@@ -768,9 +757,9 @@ function App() {
       <footer className="footer" id="footer">
         <div className="footer-main">
           <div className="footer-brand-section">
-            <Link to="/" className="footer-brand">
+            <Link viewTransition to="/" className="footer-brand">
               <img
-                src="/jahan-logistics-logo-transparent.png"
+                src="/logo-light.webp"
                 alt="Jahan Logistics"
                 className="footer-logo"
               />
@@ -780,19 +769,19 @@ function App() {
 
           <div className="footer-column">
             <h3>Quick Links</h3>
-            <Link to="/">Home</Link>
-            <Link to="/about">About Us</Link>
-            <Link to="/services">Our Services</Link>
-            <Link to="/#tracking">Track Shipment</Link>
-            <Link to="/contact">Contact</Link>
+            <Link viewTransition to="/">Home</Link>
+            <Link viewTransition to="/about">About Us</Link>
+            <Link viewTransition to="/services">Our Services</Link>
+            <Link viewTransition to="/#tracking">Track Shipment</Link>
+            <Link viewTransition to="/contact">Contact</Link>
           </div>
 
           <div className="footer-column">
             <h3>Our Services</h3>
-            <Link to="/services/road-freight">Road Freight</Link>
-            <Link to="/services/air-freight">Air Freight</Link>
-            <Link to="/services/ocean-freight">Ocean Freight</Link>
-            <Link to="/services/warehousing">Warehousing</Link>
+            <Link viewTransition to="/services/road-freight">Road Freight</Link>
+            <Link viewTransition to="/services/air-freight">Air Freight</Link>
+            <Link viewTransition to="/services/ocean-freight">Ocean Freight</Link>
+            <Link viewTransition to="/services/warehousing">Warehousing</Link>
           </div>
 
           <div className="footer-column">
@@ -800,8 +789,8 @@ function App() {
             <a href="mailto:Aliraza@jahanlogistics.com.pk">
               Email Our Team
             </a>
-            <Link to="/contact">Request Information</Link>
-            <Link to="/contact">Business Enquiries</Link>
+            <Link viewTransition to="/contact">Request Information</Link>
+            <Link viewTransition to="/contact">Business Enquiries</Link>
           </div>
         </div>
 
