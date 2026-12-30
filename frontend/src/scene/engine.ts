@@ -14,6 +14,8 @@ const SWAY: Record<SceneId, number> = { s1: 0.13, s2: 1.1, s3: 0.13, s4: 0.28, s
 const PUSH: Record<SceneId, number> = { s1: 1.6, s2: 7, s3: 4, s4: 3, s5: 1.5 };
 // where the subject sits left to right, so tall phone screens keep it in view
 const FOCUS: Record<SceneId, number[]> = { s1: [0, 0], s2: [-0.05, 0.1, 0.3, 0.42, 0.3], s3: [0, 0], s4: [0, 0.1, 0.12, 0.1, 0], s5: [0.12, 0.28, 0.42, 0.4, 0.3] };
+/** Raise this when the pictures change, so browsers fetch the new ones (also in SceneBackdrop and PublicPages). */
+export const VERSION = "?v=2";
 const GRID = 240, KEEP = 3, FADE = 1.3;
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -78,7 +80,7 @@ export class SceneEngine {
       const n = keyCount(s), order = [...new Set([0, n - 1, ...[8, 4, 2, 1].flatMap((g) => Array.from({ length: n }, (_, i) => i).filter((i) => i % g === 0))])];
       const get = async (i: number, tries = 0): Promise<void> => {
         try {
-          const [c, d] = await Promise.all([image(`/scenes/${this.folder}/${s}_${i}.webp`), image(`/scenes/d/${s}_${i}.webp`)]);
+          const [c, d] = await Promise.all([image(`/scenes/${this.folder}/${s}_${i}.webp${VERSION}`), image(`/scenes/d/${s}_${i}.webp${VERSION}`)]);
           if (this.bank.get(s) !== made) return;
           made.keys[i] = { c: this.texture(c, true), d: this.texture(d, false) };
           if (!made.at && made.keys.filter(Boolean).length > 1) made.at = performance.now();

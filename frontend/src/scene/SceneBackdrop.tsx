@@ -35,7 +35,7 @@ export default function SceneBackdrop() {
     let engine: SceneEngine | null = null, stop = false, raf = 0, last = performance.now(), y = scrollY, mx = 0, my = 0, px = 0, py = 0, shown = "", odd = false, moved = 0;
     const travel = new WeakMap<Element, number>(), t0 = last;
 
-    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.webp`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
+    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.webp?v=2`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
 
     const sections = () => [...document.querySelectorAll<HTMLElement>("[data-scene]")].filter((e) => e.offsetHeight);
     const shot = (e: HTMLElement, q: number, dt: number): View => {
