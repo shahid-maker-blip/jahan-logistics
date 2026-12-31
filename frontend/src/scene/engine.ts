@@ -7,14 +7,14 @@ export type SceneId = keyof typeof data;
 type V3 = number[];
 type Cam = { x: V3; y: V3; z: V3; p: V3 };
 type Key = { c: WebGLTexture; d: WebGLTexture };
-type Bank = { keys: (Key | undefined)[]; use: number; at: number; off: number; flat: number };
+type Bank = { keys: (Key | undefined)[]; use: number; at: number; want: number; pos: number; late: boolean; drawn: number };
 type Shot = [SceneId, number];
 
 const SWAY: Record<SceneId, number> = { s1: 0.13, s2: 1.1, s3: 0.13, s4: 0.28, s5: 0.2 };
 // where the subject sits left to right, so tall phone screens keep it in view
 const FOCUS: Record<SceneId, number[]> = { s1: [0, 0], s2: [-0.05, 0.1, 0.3, 0.42, 0.3], s3: [0, 0], s4: [0, 0.1, 0.12, 0.1, 0], s5: [0.12, 0.28, 0.42, 0.4, 0.3] };
 /** Raise this when the pictures change, so browsers fetch the new ones (also in SceneBackdrop and PublicPages). */
-export const VERSION = "?v=4";
+export const VERSION = "?v=5";
 /** Picture sets: small and medium squares for phones, a wide one for laptops. `e` is the picture extension, `d` the depth folder and its size. */
 export const SETS = { s: { e: "webp", d: "d", gw: 240, gh: 240, tall: 1 }, m: { e: "avif", d: "d", gw: 240, gh: 240, tall: 1 }, w: { e: "avif", d: "e", gw: 320, gh: 180, tall: 0.5625 } };
 export type Folder = keyof typeof SETS;
@@ -54,11 +54,11 @@ void main(){ivec2 p=ivec2(u*vec2(S));bool k=near(p);vec2 e=min(u,1.-u);float a=m
 ivec2 q=clamp(ivec2(floor(u*vec2(S/4)-.5)),ivec2(0),S/4-2);bool torn=max(max(split(q),split(q+ivec2(1,0))),max(split(q+ivec2(0,1)),split(q+1)))>.008;
 if(layer<2){if(k!=(layer==0))discard;
 // the thin rim of background that touches an object carries some of its colour: leave it to the filler
-if(layer==1&&torn&&(near(p+ivec2(2,0))||near(p-ivec2(2,0))||near(p+ivec2(0,2))||near(p-ivec2(0,2))))discard;o=vec4(texture(c,u).rgb,a);gl_FragDepth=gl_FragCoord.z;return;}
-vec2 v=u;float l=1.;if(torn){bool found=!k;
-if(k)for(int i=0;i<64;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=float(3+3*(i/8));if(!near(p+ivec2(w*r))&&!near(p+ivec2(w*(r+4.)))){v=(vec2(p)+w*(r+5.))/vec2(S);l=1.5;found=true;break;}}
+if(layer==1&&torn&&(near(p+ivec2(2,0))||near(p-ivec2(2,0))||near(p+ivec2(0,2))||near(p-ivec2(0,2))||near(p+ivec2(3,1))||near(p-ivec2(3,1))||near(p+ivec2(-1,3))||near(p-ivec2(-1,3))))discard;o=vec4(texture(c,u).rgb,a);gl_FragDepth=gl_FragCoord.z;return;}
+vec2 v=u;float l=1.;if(torn){bool found=!k;vec2 spare=vec2(-1.);
+if(k)for(int i=0;i<64;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=float(3+3*(i/8));if(near(p+ivec2(w*r)))continue;if(spare.x<0.)spare=(vec2(p)+w*r+.5)/vec2(S);if(!near(p+ivec2(w*(r+4.)))){v=(vec2(p)+w*(r+5.))/vec2(S);l=1.5;found=true;break;}}
 else for(int i=0;i<24;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=1.5+1.5*float(i/8);if(near(p+ivec2(round(w*r)))){if(!near(p-ivec2(w*(7.-r))))v=(vec2(p)-w*(7.-r))/vec2(S);break;}}
-if(!found)discard;}
+if(!found){if(spare.x<0.)discard;v=spare;l=0.;}}
 o=vec4(textureLod(c,v,l).rgb,.02);gl_FragDepth=1.;}`;
 const JOIN = `#version 300 es
 precision highp float;uniform sampler2D a,b,f,e;uniform vec4 g;uniform float w,k;in vec2 u;out vec4 o;
@@ -71,7 +71,7 @@ void main(){vec3 c=mix(texture(a,u).rgb,texture(b,u).rgb,w);vec2 p=floor(gl_Frag
 export class SceneEngine {
   private gl: WebGL2RenderingContext;
   private bank = new Map<SceneId, Bank>();
-  private tick = 0; private seen: SceneId[] = []; private fade = 0; private clock = 0; private painted = false;
+  private tick = 0; private frame = 0; private seen: SceneId[] = []; private fade = 0; private clock = 0; private painted = false;
   private size = ""; private W = 1; private H = 1; private quality = 1; private slow = 0;
   private mesh: Program; private join: Program; private mixer: Program;
   private a!: Target; private b!: Target; private c1!: Target; private c2!: Target; private out!: Target; private hold!: Target;
@@ -89,21 +89,21 @@ export class SceneEngine {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
 
-  /** Start loading a scene (rough steps first, so it can be shown early). Only the last few scenes stay in memory. */
-  load(s: SceneId): Bank {
+  /** Start loading a scene: the picture for the current position first, then its neighbours outwards. Only the last few scenes stay in memory. */
+  load(s: SceneId, want = 0): Bank {
     let b = this.bank.get(s);
     if (!b) {
-      const made: Bank = (b = { keys: Array(keyCount(s)).fill(undefined), use: 0, at: 0, off: 0, flat: 1 }); this.bank.set(s, made);
-      const n = keyCount(s), order = [...new Set([0, n - 1, ...[8, 4, 2, 1].flatMap((g) => Array.from({ length: n }, (_, i) => i).filter((i) => i % g === 0))])];
+      const made: Bank = (b = { keys: Array(keyCount(s)).fill(undefined), use: 0, at: 0, want, pos: -1, late: false, drawn: 0 }); this.bank.set(s, made);
       const get = async (i: number, tries = 0): Promise<void> => {
         try {
           const [c, d] = await Promise.all([image(`/scenes/${this.folder}/${s}_${i}.${SETS[this.folder].e}${VERSION}`), image(`/scenes/${SETS[this.folder].d}/${s}_${i}.webp${VERSION}`)]);
           if (this.bank.get(s) !== made) return;
           made.keys[i] = { c: this.texture(c, true), d: this.texture(d, false) };
-          if (!made.at && made.keys.filter(Boolean).length > 1) made.at = performance.now();
+          if (!made.at) made.at = performance.now();
         } catch { if (tries < 3) { await new Promise((r) => setTimeout(r, 1200 * (tries + 1))); return get(i, tries + 1); } }
       };
-      void (async () => { const rest = [...order]; await Promise.all([0, 1, 2, 3].map(async () => { while (rest.length) await get(rest.shift()!); })); })();
+      const rest = made.keys.map((_, i) => i), next = () => { const goal = made.want * (rest.length ? made.keys.length - 1 : 0); rest.sort((x, y) => Math.abs(x - goal) - Math.abs(y - goal)); return rest.shift(); };
+      for (let k = 0; k < 4; k++) void (async () => { for (let i = next(); i !== undefined; i = next()) await get(i); })();
     }
     b.use = ++this.tick;
     if (this.bank.size > KEEP) {
@@ -115,7 +115,7 @@ export class SceneEngine {
 
   /** Draw scene `a`, or a dissolve from `a` to `b`. Returns false while nothing is ready yet. */
   draw(a: Shot, b: Shot | null, mix: number, look: { mx: number; my: number; t: number; settle: number; calm: boolean }): boolean {
-    const now = performance.now(), dt = clamp((now - this.clock) / 1000, 0, 0.1); this.clock = now; this.dt = dt; this.calm = look.calm; this.resize(dt);
+    const now = performance.now(), dt = clamp((now - this.clock) / 1000, 0, 0.1); this.clock = now; this.dt = dt; this.calm = look.calm; this.frame++; this.resize(dt);
     let one = this.view(a, look, () => this.c1), two = b && mix > 0.001 ? this.view(b, look, () => this.c2) : false; const got: SceneId[] = [];
     if (!one && !two) return false;
     if (!one) { mix = 1; got.push(b![0]); } else { got.push(a[0]); if (two) { mix *= ease((now - this.bank.get(b![0])!.at) / 1000, 0, 0.9); if (mix > 0.02) got.push(b![0]); } else mix = 0; }
@@ -143,13 +143,18 @@ export class SceneEngine {
   }
 
   private view([s, u]: Shot, look: { mx: number; my: number; t: number; settle: number }, into: () => Target): boolean {
-    const S = data[s], bank = this.load(s), n = S.inv.length;
+    const S = data[s], bank = this.load(s, u), n = S.inv.length; bank.want = u;
+    if (this.frame - bank.drawn > 1) bank.pos = -1; bank.drawn = this.frame; // coming back to a scene: start where it is wanted
+    // only move through pictures that have arrived: the unbroken run around the camera (or, at first, around the wanted place)
+    const have = (i: number) => !!bank.keys[i], closest = (v: number) => bank.keys.reduce((best, k, i) => (k && (best < 0 || Math.abs(i - v) < Math.abs(best - v)) ? i : best), -1);
+    let first = closest((bank.pos < 0 ? u : bank.pos) * (n - 1)); if (first < 0) return false; let last = first;
+    while (have(first - 1)) first--; while (have(last + 1)) last++;
+    let goal = clamp(u, first / (n - 1), last / (n - 1)); const held = Math.abs(goal - u) > 1e-4;
     // come to rest exactly on the nearest picture: that is where the scene is sharpest
-    let near = 0; bank.keys.forEach((k, i) => { if (k && Math.abs(i / (n - 1) - u) < Math.abs(near - u)) near = i / (n - 1); });
-    bank.off += ((this.calm ? clamp(near - u, -0.13, 0.13) : 0) - bank.off) * (1 - Math.exp(-2.6 * this.dt)); u = clamp(u + bank.off);
-    const x = u * (n - 1); let lo = -1, hi = -1;
-    for (let i = 0; i < n; i++) if (bank.keys[i]) { if (i <= x) lo = i; if (i >= x && hi < 0) hi = i; }
-    if (lo < 0 || hi < 0) return false; if (lo === hi) { if (bank.keys[lo + 1]) hi = lo + 1; else if (bank.keys[lo - 1]) lo = lo - 1; }
+    if (this.calm) goal = clamp(Math.round(goal * (n - 1)), first, last) / (n - 1);
+    if (held) bank.late = true;
+    if (bank.pos < 0) bank.pos = goal; else { const d = goal - bank.pos; bank.pos += d * (this.calm || bank.late ? 1 - Math.exp(-3.2 * this.dt) : 1 - Math.exp(-14 * this.dt)); if (!held && Math.abs(goal - bank.pos) < 0.012) bank.late = false; }
+    u = clamp(bank.pos, first / (n - 1), last / (n - 1)); const x = u * (n - 1), hi = Math.min(Math.floor(x + 1e-6) + 1, last), lo = Math.max(hi - 1, first);
     const cam = cameraAt(s, u), k = SWAY[s] * (1 - look.settle), sx = look.mx * k + Math.sin(look.t * 0.45) * k * 0.3, sy = look.my * k * 0.5 + Math.sin(look.t * 0.33 + 1) * k * 0.16;
     const p = cam.p.map((v, i) => v + cam.x[i] * sx + cam.y[i] * sy);
     const full = Math.tan(S.fov / 2), tall = full * SETS[this.folder].tall, a = this.W / this.H, mx = full * 0.93, my = tall * 0.93;
@@ -165,11 +170,9 @@ export class SceneEngine {
       gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, 3);
     });
     gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[lo]!.c); this.bind(j, "e", 3, bank.keys[hi]!.c);
-    // pictures still missing in between: fade plainly from one to the other, they are too far apart for 3D
-    bank.flat = clamp(bank.flat + (hi - lo > 1 ? 1 : -1) * this.dt * 3);
     gl.uniform4f(j.u("g"), hx / full, hy / tall, ox / full, oy / tall); gl.uniform1f(j.u("w"), ease(f, 0.36, 0.64));
     // at rest on a picture, show it untouched: perfectly sharp edges
-    gl.uniform1f(j.u("k"), Math.max(ease(bank.flat), ease(look.settle, 0.7, 0.97) * (1 - ease(Math.min(f, 1 - f), 0.02, 0.08)))); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+    gl.uniform1f(j.u("k"), lo === hi ? 1 : ease(look.settle, 0.7, 0.97) * (1 - ease(Math.min(f, 1 - f), 0.02, 0.08))); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
 
   private blend(a: Target, b: Target, w: number, into: Target | null, grain: number) { const gl = this.gl, m = this.mixer; gl.useProgram(m.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into ? into.f : null); gl.viewport(0, 0, this.W, this.H); this.bind(m, "a", 0, a.t); this.bind(m, "b", 1, b.t); gl.uniform1f(m.u("w"), w); gl.uniform1f(m.u("n"), grain); gl.drawArrays(gl.TRIANGLES, 0, 3); }

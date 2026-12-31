@@ -36,7 +36,7 @@ export default function SceneBackdrop() {
     let engine: SceneEngine | null = null, stop = false, raf = 0, last = performance.now(), y = scrollY, mx = 0, my = 0, px = 0, py = 0, shown = "", odd = false, moved = 0, rest = 0;
     const travel = new WeakMap<Element, number>(), t0 = last;
 
-    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.${folder === "s" ? "webp" : "avif"}?v=4`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
+    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.${folder === "s" ? "webp" : "avif"}?v=5`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
 
     const sections = () => [...document.querySelectorAll<HTMLElement>("[data-scene]")].filter((e) => e.offsetHeight);
     const shot = (e: HTMLElement, q: number, dt: number): View => {
@@ -58,7 +58,8 @@ export default function SceneBackdrop() {
       let i = box.findIndex(([t, h]) => line < t + h); if (i < 0) i = list.length - 1; const q = (j: number) => progress(list[j], box[j][0], box[j][1], line, H * 0.52), z = Math.min(H * 0.4, 330), side = (v: View) => (v.b && v.m > 0.5 ? v.b : v.a);
       let v = shot(list[i], q(i), dt); const toNext = box[i][0] + box[i][1] - line, toPrev = line - box[i][0];
       if (toNext < z && i < list.length - 1) v = { a: side(v), b: shot(list[i + 1], q(i + 1), 0).a, m: 0.5 - (0.5 * toNext) / z }; else if (toPrev < z && i > 0) v = { a: side(shot(list[i - 1], 1, 0)), b: side(v), m: 0.5 + (0.5 * toPrev) / z };
-      if (v.b && v.a[0] === v.b[0] && Math.abs(v.a[1] - v.b[1]) < 0.08) v = { a: [v.a[0], v.a[1] + (v.b[1] - v.a[1]) * v.m], b: null, m: 0 };
+      // two sections in the same scene: move the camera from one to the other, never fade (that shows everything twice)
+      if (v.b && v.a[0] === v.b[0]) v = { a: [v.a[0], v.a[1] + (v.b[1] - v.a[1]) * v.m], b: null, m: 0 };
       return { v: { ...v, m: ease(v.m) }, next: list[i + 1]?.dataset.scene!.slice(0, 2) as SceneId | undefined };
     };
 
