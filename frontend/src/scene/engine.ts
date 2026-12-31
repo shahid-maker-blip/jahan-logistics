@@ -14,7 +14,7 @@ const SWAY: Record<SceneId, number> = { s1: 0.13, s2: 1.1, s3: 0.13, s4: 0.28, s
 // where the subject sits left to right, so tall phone screens keep it in view
 const FOCUS: Record<SceneId, number[]> = { s1: [0, 0], s2: [-0.05, 0.1, 0.3, 0.42, 0.3], s3: [0, 0], s4: [0, 0.1, 0.12, 0.1, 0], s5: [0.12, 0.28, 0.42, 0.4, 0.3] };
 /** Raise this when the pictures change, so browsers fetch the new ones (also in SceneBackdrop and PublicPages). */
-export const VERSION = "?v=3";
+export const VERSION = "?v=4";
 /** Picture sets: small and medium squares for phones, a wide one for laptops. `e` is the picture extension, `d` the depth folder and its size. */
 export const SETS = { s: { e: "webp", d: "d", gw: 240, gh: 240, tall: 1 }, m: { e: "avif", d: "d", gw: 240, gh: 240, tall: 1 }, w: { e: "avif", d: "e", gw: 320, gh: 180, tall: 0.5625 } };
 export type Folder = keyof typeof SETS;
@@ -38,19 +38,28 @@ const toWorld = ({ x, y, z, p }: Cam) => new Float32Array([...x, 0, ...y, 0, ...
 
 const QUAD = `#version 300 es
 out vec2 u;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+// Every picture is drawn as three layers: 0 the near surfaces, 1 what lies behind them, 2 a soft filler for places the
+// picture never saw. A mask with 4x4 points per mesh cell tells near from far, so outlines stay sharp while moving.
 const MESH_V = (GW: number, GH: number) => `#version 300 es
-precision highp float;precision highp sampler2D;uniform sampler2D d;uniform mat4 m,vp;uniform float inv;uniform vec2 t;out vec2 u;out float z;
-void main(){ivec2 g=ivec2(gl_VertexID%${GW},gl_VertexID/${GW});u=(vec2(g)+.5)/vec2(${GW}.,${GH}.);vec4 q=texelFetch(d,g,0);
-z=1./max((q.r*65280.+q.g*255.)/65535.*inv,1./3500.);gl_Position=vp*(m*vec4((u*2.-1.)*t*z,-z,1.));}`;
-// Where the surface is torn (behind the edge of a nearer object) the patch is painted with the soft colour of the
-// background next to it and pushed back, so any real surface wins over it.
-const MESH_F = `#version 300 es
-precision highp float;precision highp sampler2D;uniform sampler2D c,d;uniform float inv;uniform vec2 px;uniform float move;in vec2 u;in float z;out vec4 o;
-float far(vec2 p){vec4 q=texture(d,p);return 1./max((q.r*65280.+q.g*255.)/65535.*inv,1./3500.);}
-void main(){float r=far(u),tear=min(abs(r-z)/min(r,z)/.06,abs(1./r-1./z)*move/.01);vec2 e=min(u,1.-u);float n=min(e.x,e.y),ok=(1.-smoothstep(.35,1.,tear))*smoothstep(0.,.1,n);
-if(tear<1.){o=vec4(texture(c,u).rgb,max(ok,.05));gl_FragDepth=gl_FragCoord.z;return;}
-vec2 best=u;float m=r;for(int i=0;i<16;i++){float a=float(i)*.785398,l=i<8?1.6:3.2;vec2 p=u+vec2(cos(a),sin(a))*l*px;float v=far(p);if(v>m*1.02){m=v;best=p;}}
-o=vec4(textureLod(c,best+(best-u)*.6,2.5).rgb,.02);gl_FragDepth=.99999;}`;
+precision highp float;precision highp sampler2D;uniform sampler2D d;uniform mat4 m,vp;uniform float inv;uniform vec2 t;out vec2 u;flat out int layer;
+void main(){ivec2 g=ivec2(gl_VertexID%${GW},gl_VertexID/${GW});u=(vec2(g)+.5)/vec2(${GW}.,${GH}.);vec4 q=texelFetch(d,g,0);layer=gl_InstanceID;
+float n=(q.r*65280.+q.g*255.)/65520.*inv;if(layer>0)n*=q.b*q.b*q.b;float z=1./max(n,1./3500.);gl_Position=vp*(m*vec4((u*2.-1.)*t*z,-z,1.));}`;
+const MESH_F = (GW: number, GH: number) => `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;uniform sampler2D c,d;uniform float inv,move;in vec2 u;flat in int layer;out vec4 o;
+const ivec2 S=ivec2(${GW * 4},${GH * 4});
+bool near(ivec2 p){p=clamp(p,ivec2(0),S-1);vec4 q=texelFetch(d,p/4+ivec2(0,${GH}),0);int b=int(q.r*255.+.5)|(int(q.g*255.+.5)<<8);p%=4;return ((b>>(p.y*4+p.x))&1)==1;}
+// how far near and far move apart on screen, for the mesh cell this point is in
+float split(ivec2 q){vec4 v=texelFetch(d,q,0);return (v.r*65280.+v.g*255.)/65520.*inv*(1.-v.b*v.b*v.b)*move;}
+void main(){ivec2 p=ivec2(u*vec2(S));bool k=near(p);vec2 e=min(u,1.-u);float a=max(smoothstep(0.,.1,min(e.x,e.y)),.05);
+ivec2 q=clamp(ivec2(floor(u*vec2(S/4)-.5)),ivec2(0),S/4-2);bool torn=max(max(split(q),split(q+ivec2(1,0))),max(split(q+ivec2(0,1)),split(q+1)))>.008;
+if(layer<2){if(k!=(layer==0))discard;
+// the thin rim of background that touches an object carries some of its colour: leave it to the filler
+if(layer==1&&torn&&(near(p+ivec2(2,0))||near(p-ivec2(2,0))||near(p+ivec2(0,2))||near(p-ivec2(0,2))))discard;o=vec4(texture(c,u).rgb,a);gl_FragDepth=gl_FragCoord.z;return;}
+vec2 v=u;float l=1.;if(torn){bool found=!k;
+if(k)for(int i=0;i<64;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=float(3+3*(i/8));if(!near(p+ivec2(w*r))&&!near(p+ivec2(w*(r+4.)))){v=(vec2(p)+w*(r+5.))/vec2(S);l=1.5;found=true;break;}}
+else for(int i=0;i<24;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=1.5+1.5*float(i/8);if(near(p+ivec2(round(w*r)))){if(!near(p-ivec2(w*(7.-r))))v=(vec2(p)-w*(7.-r))/vec2(S);break;}}
+if(!found)discard;}
+o=vec4(textureLod(c,v,l).rgb,.02);gl_FragDepth=1.;}`;
 const JOIN = `#version 300 es
 precision highp float;uniform sampler2D a,b,f,e;uniform vec4 g;uniform float w,k;in vec2 u;out vec4 o;
 void main(){vec4 A=texture(a,u),B=texture(b,u);float p=A.a*A.a,q=B.a*B.a,i=max(1.-w,.02)*p*p,l=max(w,.02)*q*q,h=1e-9;
@@ -73,7 +82,7 @@ export class SceneEngine {
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("WebGL 2 is not available");
     this.gl = gl; this.canvas = canvas; this.folder = folder;
-    this.mesh = program(gl, MESH_V(SETS[folder].gw, SETS[folder].gh), MESH_F); this.join = program(gl, QUAD, JOIN); this.mixer = program(gl, QUAD, MIX);
+    this.mesh = program(gl, MESH_V(SETS[folder].gw, SETS[folder].gh), MESH_F(SETS[folder].gw, SETS[folder].gh)); this.join = program(gl, QUAD, JOIN); this.mixer = program(gl, QUAD, MIX);
     const { gw, gh } = SETS[folder], idx = new Uint32Array((this.count = (gw - 1) * (gh - 1) * 6)); let q = 0;
     for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) { const k = y * gw + x; idx.set([k, k + 1, k + gw, k + 1, k + gw + 1, k + gw], q); q += 6; }
     gl.bindVertexArray(gl.createVertexArray()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
@@ -150,10 +159,10 @@ export class SceneEngine {
     // off-centre projection times view, written out
     const N = 0.05, F = 9000, { x: X, y: Y, z: Z } = cam, tx = -dot(X, p), ty = -dot(Y, p), tz = -dot(Z, p), A = ox / hx, B = oy / hy, C = -(F + N) / (F - N), D = (-2 * F * N) / (F - N), vp = new Float32Array(16);
     for (let i = 0; i < 4; i++) { const vx = i < 3 ? X[i] : tx, vy = i < 3 ? Y[i] : ty, vz = i < 3 ? Z[i] : tz; vp[i * 4] = vx / hx + A * vz; vp[i * 4 + 1] = vy / hy + B * vz; vp[i * 4 + 2] = C * vz + (i === 3 ? D : 0); vp[i * 4 + 3] = -vz; }
-    const gl = this.gl, m = this.mesh; gl.useProgram(m.p); gl.enable(gl.DEPTH_TEST); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0);
+    const gl = this.gl, m = this.mesh; gl.useProgram(m.p); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0);
     ([[lo, this.a], [hi, this.b]] as const).forEach(([i, target]) => {
       const key = bank.keys[i]!; gl.bindFramebuffer(gl.FRAMEBUFFER, target.f); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.bind(m, "c", 0, key.c); this.bind(m, "d", 1, key.d);
-      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.uniform2f(m.u("px"), 1 / SETS[this.folder].gw, 1 / SETS[this.folder].gh); gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
+      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, 3);
     });
     gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[lo]!.c); this.bind(j, "e", 3, bank.keys[hi]!.c);
     // pictures still missing in between: fade plainly from one to the other, they are too far apart for 3D
