@@ -30,13 +30,13 @@ export default function SceneBackdrop() {
   useEffect(() => {
     if (!on || !canvas.current || !still.current) return;
     const cv = canvas.current, pics = still.current, net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    const thin = net?.effectiveType === "3g"; let folder: Folder = innerWidth > innerHeight && !thin ? "w" : thin ? "s" : "m";
+    const thin = net?.effectiveType === "3g"; let folder: Folder = innerWidth > innerHeight && !thin ? "w" : thin ? "s" : still.current.clientWidth / still.current.clientHeight < 0.6 ? "t" : "m";
     // plain pictures instead of 3D for data saver, very slow connections and people who prefer less motion
     const lite = matchMedia("(prefers-reduced-motion: reduce)").matches || !!net?.saveData || /2g/.test(net?.effectiveType || "");
     let engine: SceneEngine | null = null, stop = false, raf = 0, last = performance.now(), y = scrollY, mx = 0, my = 0, px = 0, py = 0, shown = "", odd = false, moved = 0, rest = 0;
     const travel = new WeakMap<Element, number>(), t0 = last;
 
-    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.${folder === "s" ? "webp" : "avif"}?v=5`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
+    const picture = (s: SceneId, u: number) => { const n = { s1: 13, s2: 9, s3: 13, s4: 9, s5: 9 }[s], src = `/scenes/${folder}/${s}_${Math.round(u * (n - 1))}.${folder === "s" ? "webp" : "avif"}?v=6`; if (shown === s) return; shown = s; const i = new Image(); i.alt = ""; i.onload = () => { if (stop) return; pics.append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("in"))); while (pics.children.length > 2) pics.firstElementChild!.remove(); }; i.src = src; };
 
     const sections = () => [...document.querySelectorAll<HTMLElement>("[data-scene]")].filter((e) => e.offsetHeight);
     const shot = (e: HTMLElement, q: number, dt: number): View => {

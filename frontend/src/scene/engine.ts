@@ -14,9 +14,9 @@ const SWAY: Record<SceneId, number> = { s1: 0.13, s2: 1.1, s3: 0.13, s4: 0.28, s
 // where the subject sits left to right, so tall phone screens keep it in view
 const FOCUS: Record<SceneId, number[]> = { s1: [0, 0], s2: [-0.05, 0.1, 0.3, 0.42, 0.3], s3: [0, 0], s4: [0, 0.1, 0.12, 0.1, 0], s5: [0.12, 0.28, 0.42, 0.4, 0.3] };
 /** Raise this when the pictures change, so browsers fetch the new ones (also in SceneBackdrop and PublicPages). */
-export const VERSION = "?v=5";
-/** Picture sets: small and medium squares for phones, a wide one for laptops. `e` is the picture extension, `d` the depth folder and its size. */
-export const SETS = { s: { e: "webp", d: "d", gw: 240, gh: 240, tall: 1 }, m: { e: "avif", d: "d", gw: 240, gh: 240, tall: 1 }, w: { e: "avif", d: "e", gw: 320, gh: 180, tall: 0.5625 } };
+export const VERSION = "?v=6";
+/** Picture sets: a small and a medium square, a tall one for phones (framed on the subject), a wide one for laptops. `e` is the picture extension, `d` the depth folder and its size. */
+export const SETS = { s: { e: "webp", d: "d", gw: 240, gh: 240, tall: 1 }, m: { e: "avif", d: "d", gw: 240, gh: 240, tall: 1 }, t: { e: "avif", d: "f", gw: 190, gh: 360, tall: 1 }, w: { e: "avif", d: "e", gw: 320, gh: 180, tall: 0.5625 } };
 export type Folder = keyof typeof SETS;
 const KEEP = 3, FADE = 1.3;
 
@@ -41,16 +41,18 @@ out vec2 u;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=p;gl_Posi
 // Every picture is drawn as three layers: 0 the near surfaces, 1 what lies behind them, 2 a soft filler for places the
 // picture never saw. A mask with 4x4 points per mesh cell tells near from far, so outlines stay sharp while moving.
 const MESH_V = (GW: number, GH: number) => `#version 300 es
-precision highp float;precision highp sampler2D;uniform sampler2D d;uniform mat4 m,vp;uniform float inv;uniform vec2 t;out vec2 u;flat out int layer;
+precision highp float;precision highp sampler2D;uniform sampler2D d;uniform mat4 m,vp;uniform float inv;uniform vec3 t;out vec2 u;flat out int layer;
 void main(){ivec2 g=ivec2(gl_VertexID%${GW},gl_VertexID/${GW});u=(vec2(g)+.5)/vec2(${GW}.,${GH}.);vec4 q=texelFetch(d,g,0);layer=gl_InstanceID;
-float n=(q.r*65280.+q.g*255.)/65520.*inv;if(layer>0)n*=q.b*q.b*q.b;float z=1./max(n,1./3500.);gl_Position=vp*(m*vec4((u*2.-1.)*t*z,-z,1.));}`;
+float n=(q.r*65280.+q.g*255.)/65520.*inv;if(layer>0)n*=q.b*q.b*q.b;float z=1./max(n,1./3500.);vec2 k=u*2.-1.;
+// the filler reaches well past the edge of the picture, for moments when no picture covers a corner of the view
+if(layer==2){if(g.x==0||g.x==${GW - 1})k.x*=2.2;if(g.y==0||g.y==${GH - 1})k.y*=1.6;}gl_Position=vp*(m*vec4((k*t.xy+vec2(t.z,0.))*z,-z,1.));}`;
 const MESH_F = (GW: number, GH: number) => `#version 300 es
-precision highp float;precision highp int;precision highp sampler2D;uniform sampler2D c,d;uniform float inv,move;in vec2 u;flat in int layer;out vec4 o;
+precision highp float;precision highp int;precision highp sampler2D;uniform sampler2D c,d;uniform float inv,move;in vec2 u;flat in int layer;layout(location=0) out vec4 o;layout(location=1) out vec4 dist;
 const ivec2 S=ivec2(${GW * 4},${GH * 4});
 bool near(ivec2 p){p=clamp(p,ivec2(0),S-1);vec4 q=texelFetch(d,p/4+ivec2(0,${GH}),0);int b=int(q.r*255.+.5)|(int(q.g*255.+.5)<<8);p%=4;return ((b>>(p.y*4+p.x))&1)==1;}
 // how far near and far move apart on screen, for the mesh cell this point is in
 float split(ivec2 q){vec4 v=texelFetch(d,q,0);return (v.r*65280.+v.g*255.)/65520.*inv*(1.-v.b*v.b*v.b)*move;}
-void main(){ivec2 p=ivec2(u*vec2(S));bool k=near(p);vec2 e=min(u,1.-u);float a=max(smoothstep(0.,.1,min(e.x,e.y)),.05);
+void main(){dist=vec4(clamp(log2(20./gl_FragCoord.w)/17.,0.,1.),0.,0.,1.);ivec2 p=ivec2(u*vec2(S));bool k=near(p);vec2 e=min(u,1.-u);float a=max(smoothstep(0.,.18,min(e.x,e.y)),.05);
 ivec2 q=clamp(ivec2(floor(u*vec2(S/4)-.5)),ivec2(0),S/4-2);bool torn=max(max(split(q),split(q+ivec2(1,0))),max(split(q+ivec2(0,1)),split(q+1)))>.008;
 if(layer<2){if(k!=(layer==0))discard;
 // the thin rim of background that touches an object carries some of its colour: leave it to the filler
@@ -59,11 +61,13 @@ vec2 v=u;float l=1.;if(torn){bool found=!k;vec2 spare=vec2(-1.);
 if(k)for(int i=0;i<64;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=float(3+3*(i/8));if(near(p+ivec2(w*r)))continue;if(spare.x<0.)spare=(vec2(p)+w*r+.5)/vec2(S);if(!near(p+ivec2(w*(r+4.)))){v=(vec2(p)+w*(r+5.))/vec2(S);l=1.5;found=true;break;}}
 else for(int i=0;i<24;i++){float h=float(i)*.785398;vec2 w=vec2(cos(h),sin(h));float r=1.5+1.5*float(i/8);if(near(p+ivec2(round(w*r)))){if(!near(p-ivec2(w*(7.-r))))v=(vec2(p)-w*(7.-r))/vec2(S);break;}}
 if(!found){if(spare.x<0.)discard;v=spare;l=0.;}}
-o=vec4(textureLod(c,v,l).rgb,.02);gl_FragDepth=1.;}`;
+if(min(e.x,e.y)<.012)l=3.;o=vec4(textureLod(c,v,l).rgb,.02);gl_FragDepth=1.;}`;
 const JOIN = `#version 300 es
-precision highp float;uniform sampler2D a,b,f,e;uniform vec4 g;uniform float w,k;in vec2 u;out vec4 o;
-void main(){vec4 A=texture(a,u),B=texture(b,u);float p=A.a*A.a,q=B.a*B.a,i=max(1.-w,.02)*p*p,l=max(w,.02)*q*q,h=1e-9;
-vec2 v=.5+.5*((u*2.-1.)*g.xy+g.zw);vec3 F=mix(texture(f,v).rgb,texture(e,v).rgb,w);o=vec4(mix((A.rgb*i+B.rgb*l+F*h)/(i+l+h),F,k),1.);}`;
+precision highp float;uniform sampler2D a,b,f,e,za,zb;uniform vec4 g;uniform vec2 c;uniform float w,k;in vec2 u;out vec4 o;
+void main(){vec4 A=texture(a,u),B=texture(b,u);float p=A.a>.04?pow(max(A.a-.052,0.)/.948,2.)+2e-4:A.a*.01,q=B.a>.04?pow(max(B.a-.052,0.)/.948,2.)+2e-4:B.a*.01,i=max(1.-w,.02)*p,l=max(w,.02)*q,h=1e-10;
+// both pictures show a surface but at clearly different distances: the nearer one hides the other
+if(A.a>.04&&B.a>.04){float n=(texture(za,u).r-texture(zb,u).r)*17.;if(n>.2)i*=1e-3;else if(n<-.2)l*=1e-3;}
+vec2 v=(u*2.-1.)*g.xy+g.zw;vec3 F=mix(texture(f,.5+.5*(v-vec2(c.x,0.))).rgb,texture(e,.5+.5*(v-vec2(c.y,0.))).rgb,w);o=vec4(mix((A.rgb*i+B.rgb*l+F*h)/(i+l+h),F,k),1.);}`;
 const MIX = `#version 300 es
 precision highp float;uniform sampler2D a,b;uniform float w,n;in vec2 u;out vec4 o;
 void main(){vec3 c=mix(texture(a,u).rgb,texture(b,u).rgb,w);vec2 p=floor(gl_FragCoord.xy);c+=n*(fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5);o=vec4(c,1.);}`;
@@ -133,11 +137,12 @@ export class SceneEngine {
     const r = Math.min(devicePixelRatio || 1, 1.5) * this.quality, W = Math.round(this.canvas.clientWidth * r), H = Math.round(this.canvas.clientHeight * r), key = `${W}x${H}`;
     if (key === this.size || !W || !H) return; this.size = key; this.W = this.canvas.width = W; this.H = this.canvas.height = H; this.painted = false;
     const gl = this.gl, make = (old: Target | undefined, depth: boolean): Target => {
-      if (old) { gl.deleteTexture(old.t); gl.deleteFramebuffer(old.f); if (old.d) gl.deleteRenderbuffer(old.d); }
-      const t = gl.createTexture()!, f = gl.createFramebuffer()!; let d: WebGLRenderbuffer | null = null; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); params(gl, gl.LINEAR, gl.LINEAR);
+      if (old) { gl.deleteTexture(old.t); gl.deleteFramebuffer(old.f); if (old.d) gl.deleteRenderbuffer(old.d); if (old.z) gl.deleteTexture(old.z); }
+      const t = gl.createTexture()!, f = gl.createFramebuffer()!; let d: WebGLRenderbuffer | null = null, z: WebGLTexture | null = null; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); params(gl, gl.LINEAR, gl.LINEAR);
       gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      if (depth) { d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); }
-      return { t, f, d };
+      if (depth) { d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+        z = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, z); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, W, H); params(gl, gl.NEAREST, gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, z, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }
+      return { t, f, d, z };
     };
     this.a = make(this.a, true); this.b = make(this.b, true); this.c1 = make(this.c1, false); this.c2 = make(this.c2, false); this.out = make(this.out, false); this.hold = make(this.hold, false);
   }
@@ -157,20 +162,22 @@ export class SceneEngine {
     u = clamp(bank.pos, first / (n - 1), last / (n - 1)); const x = u * (n - 1), hi = Math.min(Math.floor(x + 1e-6) + 1, last), lo = Math.max(hi - 1, first);
     const cam = cameraAt(s, u), k = SWAY[s] * (1 - look.settle), sx = look.mx * k + Math.sin(look.t * 0.45) * k * 0.3, sy = look.my * k * 0.5 + Math.sin(look.t * 0.33 + 1) * k * 0.16;
     const p = cam.p.map((v, i) => v + cam.x[i] * sx + cam.y[i] * sy);
-    const full = Math.tan(S.fov / 2), tall = full * SETS[this.folder].tall, a = this.W / this.H, mx = full * 0.93, my = tall * 0.93;
-    const hx = Math.min(full * 0.87, my * a), hy = hx / a, room = mx - hx, rx = Math.max(0, room), ry = Math.max(0, my - hy);
+    // half sizes of the picture as tangents; phone pictures are narrow and already shifted towards the subject
+    const full = Math.tan(S.fov / 2), set = SETS[this.folder], slim = this.folder === "t", wide = slim ? (full * set.gw) / set.gh : full, tall = full * set.tall, a = this.W / this.H, mx = full * 0.93, my = tall * 0.93;
+    const shift = (i: number) => (slim ? along(FOCUS[s], i / (n - 1)) * 0.87 * full : 0), focus = along(FOCUS[s], u) * 0.87 * full;
+    const hx = Math.min(slim ? wide * 0.94 : full * 0.87, my * a), hy = hx / a, rx = Math.max(0, slim ? wide * 0.99 - hx : mx - hx), ry = Math.max(0, my - hy), mid = slim ? focus : 0;
     // a slight drift of the frame keeps the picture alive while the camera rests
-    const ox = clamp((along(FOCUS[s], u) * 0.87 + look.mx * 0.014 + Math.sin(look.t * 0.4) * 0.006) * full, -rx, rx), oy = clamp(((a > 1 ? -0.05 : 0) + look.my * 0.008 + Math.sin(look.t * 0.3 + 1) * 0.004) * full, -ry, ry);
+    const ox = mid + clamp(focus - mid + (look.mx * 0.014 + Math.sin(look.t * 0.4) * 0.006) * full, -rx, rx), oy = clamp(((a > 1 ? -0.05 : 0) + look.my * 0.008 + Math.sin(look.t * 0.3 + 1) * 0.004) * full, -ry, ry);
     // off-centre projection times view, written out
     const N = 0.05, F = 9000, { x: X, y: Y, z: Z } = cam, tx = -dot(X, p), ty = -dot(Y, p), tz = -dot(Z, p), A = ox / hx, B = oy / hy, C = -(F + N) / (F - N), D = (-2 * F * N) / (F - N), vp = new Float32Array(16);
     for (let i = 0; i < 4; i++) { const vx = i < 3 ? X[i] : tx, vy = i < 3 ? Y[i] : ty, vz = i < 3 ? Z[i] : tz; vp[i * 4] = vx / hx + A * vz; vp[i * 4 + 1] = vy / hy + B * vz; vp[i * 4 + 2] = C * vz + (i === 3 ? D : 0); vp[i * 4 + 3] = -vz; }
     const gl = this.gl, m = this.mesh; gl.useProgram(m.p); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0);
     ([[lo, this.a], [hi, this.b]] as const).forEach(([i, target]) => {
       const key = bank.keys[i]!; gl.bindFramebuffer(gl.FRAMEBUFFER, target.f); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.bind(m, "c", 0, key.c); this.bind(m, "d", 1, key.d);
-      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, 3);
+      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform3f(m.u("t"), wide, tall, shift(i)); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, 3);
     });
-    gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[lo]!.c); this.bind(j, "e", 3, bank.keys[hi]!.c);
-    gl.uniform4f(j.u("g"), hx / full, hy / tall, ox / full, oy / tall); gl.uniform1f(j.u("w"), ease(f, 0.36, 0.64));
+    gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[lo]!.c); this.bind(j, "e", 3, bank.keys[hi]!.c); this.bind(j, "za", 4, this.a.z!); this.bind(j, "zb", 5, this.b.z!);
+    gl.uniform4f(j.u("g"), hx / wide, hy / tall, ox / wide, oy / tall); gl.uniform2f(j.u("c"), shift(lo) / wide, shift(hi) / wide); gl.uniform1f(j.u("w"), ease(f, 0.36, 0.64));
     // at rest on a picture, show it untouched: perfectly sharp edges
     gl.uniform1f(j.u("k"), lo === hi ? 1 : ease(look.settle, 0.7, 0.97) * (1 - ease(Math.min(f, 1 - f), 0.02, 0.08))); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
@@ -180,7 +187,7 @@ export class SceneEngine {
   private texture(img: HTMLImageElement, smooth: boolean) { const gl = this.gl, t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (smooth) gl.generateMipmap(gl.TEXTURE_2D); params(gl, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST, smooth ? gl.LINEAR : gl.NEAREST); return t; }
 }
 
-type Target = { t: WebGLTexture; f: WebGLFramebuffer; d: WebGLRenderbuffer | null };
+type Target = { t: WebGLTexture; f: WebGLFramebuffer; d: WebGLRenderbuffer | null; z: WebGLTexture | null };
 type Program = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
 const params = (gl: WebGL2RenderingContext, min: number, mag: number) => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, mag); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
 const image = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i; };
