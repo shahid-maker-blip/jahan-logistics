@@ -7,7 +7,7 @@ export type SceneId = keyof typeof data;
 type V3 = number[];
 type Cam = { x: V3; y: V3; z: V3; p: V3 };
 type Key = { c: WebGLTexture; d: WebGLTexture };
-type Bank = { keys: (Key | undefined)[]; use: number; at: number; off: number };
+type Bank = { keys: (Key | undefined)[]; use: number; at: number; off: number; flat: number };
 type Shot = [SceneId, number];
 
 const SWAY: Record<SceneId, number> = { s1: 0.13, s2: 1.1, s3: 0.13, s4: 0.28, s5: 0.2 };
@@ -42,14 +42,19 @@ const MESH_V = (GW: number, GH: number) => `#version 300 es
 precision highp float;precision highp sampler2D;uniform sampler2D d;uniform mat4 m,vp;uniform float inv;uniform vec2 t;out vec2 u;out float z;
 void main(){ivec2 g=ivec2(gl_VertexID%${GW},gl_VertexID/${GW});u=(vec2(g)+.5)/vec2(${GW}.,${GH}.);vec4 q=texelFetch(d,g,0);
 z=1./max((q.r*65280.+q.g*255.)/65535.*inv,1./3500.);gl_Position=vp*(m*vec4((u*2.-1.)*t*z,-z,1.));}`;
+// Where the surface is torn (behind the edge of a nearer object) the patch is painted with the soft colour of the
+// background next to it and pushed back, so any real surface wins over it.
 const MESH_F = `#version 300 es
-precision highp float;precision highp sampler2D;uniform sampler2D c,d;uniform float inv;in vec2 u;in float z;out vec4 o;
-void main(){vec4 q=texture(d,u);float r=1./max((q.r*65280.+q.g*255.)/65535.*inv,1./3500.),bad=abs(r-z)/min(r,z);vec2 e=min(u,1.-u);float n=min(e.x,e.y);
-o=vec4(texture(c,u).rgb,max((1.-smoothstep(.02,.12,bad))*smoothstep(0.,.16,n),.012*smoothstep(0.,.03,n)));}`;
+precision highp float;precision highp sampler2D;uniform sampler2D c,d;uniform float inv;uniform vec2 px;uniform float move;in vec2 u;in float z;out vec4 o;
+float far(vec2 p){vec4 q=texture(d,p);return 1./max((q.r*65280.+q.g*255.)/65535.*inv,1./3500.);}
+void main(){float r=far(u),tear=min(abs(r-z)/min(r,z)/.06,abs(1./r-1./z)*move/.01);vec2 e=min(u,1.-u);float n=min(e.x,e.y),ok=(1.-smoothstep(.35,1.,tear))*smoothstep(0.,.1,n);
+if(tear<1.){o=vec4(texture(c,u).rgb,max(ok,.05));gl_FragDepth=gl_FragCoord.z;return;}
+vec2 best=u;float m=r;for(int i=0;i<16;i++){float a=float(i)*.785398,l=i<8?1.6:3.2;vec2 p=u+vec2(cos(a),sin(a))*l*px;float v=far(p);if(v>m*1.02){m=v;best=p;}}
+o=vec4(textureLod(c,best+(best-u)*.6,2.5).rgb,.02);gl_FragDepth=.99999;}`;
 const JOIN = `#version 300 es
-precision highp float;uniform sampler2D a,b,f;uniform vec4 g;uniform float w,k;in vec2 u;out vec4 o;
-void main(){vec4 A=texture(a,u),B=texture(b,u);float i=(1.-w)*A.a+2e-3*A.a*A.a,l=w*B.a+2e-3*B.a*B.a,h=2e-4;
-vec3 F=texture(f,.5+.5*((u*2.-1.)*g.xy+g.zw)).rgb;o=vec4(mix((A.rgb*i+B.rgb*l+F*h)/(i+l+h),F,k),1.);}`;
+precision highp float;uniform sampler2D a,b,f,e;uniform vec4 g;uniform float w,k;in vec2 u;out vec4 o;
+void main(){vec4 A=texture(a,u),B=texture(b,u);float p=A.a*A.a,q=B.a*B.a,i=max(1.-w,.02)*p*p,l=max(w,.02)*q*q,h=1e-9;
+vec2 v=.5+.5*((u*2.-1.)*g.xy+g.zw);vec3 F=mix(texture(f,v).rgb,texture(e,v).rgb,w);o=vec4(mix((A.rgb*i+B.rgb*l+F*h)/(i+l+h),F,k),1.);}`;
 const MIX = `#version 300 es
 precision highp float;uniform sampler2D a,b;uniform float w,n;in vec2 u;out vec4 o;
 void main(){vec3 c=mix(texture(a,u).rgb,texture(b,u).rgb,w);vec2 p=floor(gl_FragCoord.xy);c+=n*(fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5);o=vec4(c,1.);}`;
@@ -79,7 +84,7 @@ export class SceneEngine {
   load(s: SceneId): Bank {
     let b = this.bank.get(s);
     if (!b) {
-      const made: Bank = (b = { keys: Array(keyCount(s)).fill(undefined), use: 0, at: 0, off: 0 }); this.bank.set(s, made);
+      const made: Bank = (b = { keys: Array(keyCount(s)).fill(undefined), use: 0, at: 0, off: 0, flat: 1 }); this.bank.set(s, made);
       const n = keyCount(s), order = [...new Set([0, n - 1, ...[8, 4, 2, 1].flatMap((g) => Array.from({ length: n }, (_, i) => i).filter((i) => i % g === 0))])];
       const get = async (i: number, tries = 0): Promise<void> => {
         try {
@@ -148,12 +153,14 @@ export class SceneEngine {
     const gl = this.gl, m = this.mesh; gl.useProgram(m.p); gl.enable(gl.DEPTH_TEST); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 0);
     ([[lo, this.a], [hi, this.b]] as const).forEach(([i, target]) => {
       const key = bank.keys[i]!; gl.bindFramebuffer(gl.FRAMEBUFFER, target.f); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.bind(m, "c", 0, key.c); this.bind(m, "d", 1, key.d);
-      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
+      gl.uniformMatrix4fv(m.u("m"), false, toWorld(cameraAt(s, i / (n - 1)))); gl.uniformMatrix4fv(m.u("vp"), false, vp); gl.uniform1f(m.u("inv"), S.inv[i]); gl.uniform2f(m.u("t"), full, tall); gl.uniform1f(m.u("move"), Math.hypot(...p.map((v, j) => v - cameraAt(s, i / (n - 1)).p[j])) / full); gl.uniform2f(m.u("px"), 1 / SETS[this.folder].gw, 1 / SETS[this.folder].gh); gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
     });
-    gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[f < 0.5 ? lo : hi]!.c);
+    gl.disable(gl.DEPTH_TEST); const j = this.join, f = hi === lo ? 0 : (x - lo) / (hi - lo); gl.useProgram(j.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into().f); this.bind(j, "a", 0, this.a.t); this.bind(j, "b", 1, this.b.t); this.bind(j, "f", 2, bank.keys[lo]!.c); this.bind(j, "e", 3, bank.keys[hi]!.c);
+    // pictures still missing in between: fade plainly from one to the other, they are too far apart for 3D
+    bank.flat = clamp(bank.flat + (hi - lo > 1 ? 1 : -1) * this.dt * 3);
     gl.uniform4f(j.u("g"), hx / full, hy / tall, ox / full, oy / tall); gl.uniform1f(j.u("w"), ease(f, 0.36, 0.64));
     // at rest on a picture, show it untouched: perfectly sharp edges
-    gl.uniform1f(j.u("k"), ease(look.settle, 0.7, 0.97) * (1 - ease(Math.min(f, 1 - f), 0.02, 0.08))); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+    gl.uniform1f(j.u("k"), Math.max(ease(bank.flat), ease(look.settle, 0.7, 0.97) * (1 - ease(Math.min(f, 1 - f), 0.02, 0.08)))); gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
   }
 
   private blend(a: Target, b: Target, w: number, into: Target | null, grain: number) { const gl = this.gl, m = this.mixer; gl.useProgram(m.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into ? into.f : null); gl.viewport(0, 0, this.W, this.H); this.bind(m, "a", 0, a.t); this.bind(m, "b", 1, b.t); gl.uniform1f(m.u("w"), w); gl.uniform1f(m.u("n"), grain); gl.drawArrays(gl.TRIANGLES, 0, 3); }
